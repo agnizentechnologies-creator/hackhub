@@ -1,0 +1,62 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+export interface SupabaseEnvConfig {
+  url: string;
+  publishableKey: string;
+}
+
+/**
+ * Validates required public Supabase environment variables for Vite.
+ * Throws a descriptive error when configuration is missing or malformed.
+ */
+export function validateSupabaseEnv(
+  url: string | undefined = import.meta.env.VITE_SUPABASE_URL,
+  publishableKey: string | undefined = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+): SupabaseEnvConfig {
+  const trimmedUrl = url?.trim();
+  const trimmedKey = publishableKey?.trim();
+
+  if (!trimmedUrl) {
+    throw new Error(
+      "Missing VITE_SUPABASE_URL. Define VITE_SUPABASE_URL in .env.local before initializing Supabase.",
+    );
+  }
+
+  try {
+    new URL(trimmedUrl);
+  } catch {
+    throw new Error(
+      `Invalid VITE_SUPABASE_URL ("${trimmedUrl}"). Expected a valid https:// Supabase project URL.`,
+    );
+  }
+
+  if (!trimmedKey) {
+    throw new Error(
+      "Missing VITE_SUPABASE_PUBLISHABLE_KEY. Define VITE_SUPABASE_PUBLISHABLE_KEY in .env.local before initializing Supabase.",
+    );
+  }
+
+  return {
+    url: trimmedUrl,
+    publishableKey: trimmedKey,
+  };
+}
+
+const envConfig = validateSupabaseEnv();
+
+/**
+ * Centralized, reusable Supabase client instance for HackHub Campus.
+ * Configured with persistent auth sessions and automatic token refresh.
+ */
+export const supabase: SupabaseClient = createClient(
+  envConfig.url,
+  envConfig.publishableKey,
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storageKey: "hackhub-campus-auth",
+    },
+  },
+);

@@ -1,0 +1,1062 @@
+import { supabase } from "@/lib/supabase";
+import { sanitizeExternalUrl } from "@/lib/utils";
+import {
+  getDepartmentById,
+  isValidDepartmentId,
+  resolveDepartmentId,
+  type DepartmentId,
+} from "@/features/departments";
+import {
+  ACADEMIC_YEARS,
+  ALL_SEMESTERS,
+  type AcademicYear,
+  type AppRole,
+  type Semester,
+  type StudentProfile,
+} from "@/types/academic";
+import type {
+  CompetitionMode,
+  Hackathon,
+  HackathonRegistrationRecord,
+  HackathonStatus,
+  HackathonWriteInput,
+  RegistrationStatus,
+  SavedHackathonRecord,
+  TeamParticipation,
+} from "./types";
+
+export interface AdminAccessContext {
+  userId: string;
+  role: AppRole;
+  departmentId: DepartmentId;
+}
+
+type DbHackathonStatus =
+  | "draft"
+  | "published"
+  | "registration_closed"
+  | "completed"
+  | "cancelled";
+
+interface HackathonRow {
+  id: string;
+  title: string;
+  short_description: string | null;
+  description: string;
+  organizer: string;
+  department: string;
+  categories: string[];
+  competition_type: string;
+  mode: string;
+  location_name: string | null;
+  city: string | null;
+  state: string | null;
+  min_team_size: number;
+  max_team_size: number;
+  registration_start: string;
+  registration_deadline: string;
+  event_start_date: string;
+  event_end_date: string;
+  open_to_all_department_students: boolean;
+  eligible_years: number[];
+  eligible_semesters: number[];
+  prize_pool: string | null;
+  prize_details: string | null;
+  event_url: string | null;
+  registration_url: string | null;
+  external_registration_url: string | null;
+  status: DbHackathonStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const HACKATHON_SELECT_COLUMNS = [
+  "id",
+  "title",
+  "short_description",
+  "description",
+  "organizer",
+  "department",
+  "categories",
+  "competition_type",
+  "mode",
+  "location_name",
+  "city",
+  "state",
+  "min_team_size",
+  "max_team_size",
+  "registration_start",
+  "registration_deadline",
+  "event_start_date",
+  "event_end_date",
+  "open_to_all_department_students",
+  "eligible_years",
+  "eligible_semesters",
+  "prize_pool",
+  "prize_details",
+  "event_url",
+  "registration_url",
+  "external_registration_url",
+  "status",
+  "created_by",
+  "created_at",
+  "updated_at",
+].join(", ");
+
+const UI_TO_DB_STATUS: Record<HackathonStatus, DbHackathonStatus> = {
+  Draft: "draft",
+  Published: "published",
+  "Registration Closed": "registration_closed",
+  Completed: "completed",
+  Archived: "cancelled",
+};
+
+const DB_TO_UI_STATUS: Record<DbHackathonStatus, HackathonStatus> = {
+  draft: "Draft",
+  published: "Published",
+  registration_closed: "Registration Closed",
+  completed: "Completed",
+  cancelled: "Archived",
+};
+
+function toDateOnlyString(value: string): string {
+  if (!value) return "";
+  return value.length >= 10 ? value.slice(0, 10) : value;
+}
+
+function toYearNumber(year: AcademicYear): number {
+  const idx = ACADEMIC_YEARS.indexOf(year);
+  return idx === -1 ? 1 : idx + 1;
+}
+
+function fromYearNumber(value: number): AcademicYear | null {
+  if (!Number.isInteger(value) || value < 1 || value > ACADEMIC_YEARS.length) {
+    return null;
+  }
+  return ACADEMIC_YEARS[value - 1];
+}
+
+function toSemesterNumber(semester: string): number | null {
+  const idx = (ALL_SEMESTERS as readonly string[]).indexOf(semester);
+  return idx === -1 ? null : idx + 1;
+}
+
+function fromSemesterNumber(value: number): Semester | null {
+  if (!Number.isInteger(value) || value < 1 || value > ALL_SEMESTERS.length) {
+    return null;
+  }
+  return ALL_SEMESTERS[value - 1];
+}
+
+function assertAdminScope(actor: AdminAccessContext): string {
+  const dept = getDepartmentById(actor.departmentId);
+  if (actor.role !== "department-admin" || !isValidDepartmentId(actor.departmentId) || !dept) {
+    throw new Error("Unauthorized: department administrator session required.");
+  }
+  return dept.name;
+}
+
+function formatTeamSizeLabel(
+  teamParticipation: TeamParticipation,
+  minTeamSize: number,
+  maxTeamSize: number,
+): string {
+  if (teamParticipation === "Solo") return "Solo (1 member)";
+  if (minTeamSize === maxTeamSize) {
+    return `${minTeamSize} ${minTeamSize === 1 ? "member" : "members"}`;
+  }
+  return `${minTeamSize}–${maxTeamSize} members`;
+}
+
+function mapRowToHackathon(row: HackathonRow): Hackathon | null {
+  const departmentId = resolveDepartmentId(row.department);
+  if (!departmentId) return null;
+
+  const minTeamSize = Math.max(1, Number(row.min_team_size) || 1);
+  const maxTeamSize = Math.max(minTeamSize, Number(row.max_team_size) || minTeamSize);
+  const teamParticipation: TeamParticipation = maxTeamSize === 1 ? "Solo" : "Team";
+  const mode: CompetitionMode =
+    row.mode === "Online" || row.mode === "Offline" || row.mode === "Hybrid"
+      ? row.mode
+      : "Offline";
+
+  const eligibleYears = (row.eligible_years ?? [])
+    .map(fromYearNumber)
+    .filter((y): y is AcademicYear => y !== null);
+
+  const eligibleSemesters = (row.eligible_semesters ?? [])
+    .map(fromSemesterNumber)
+    .filter((s): s is Semester => s !== null);
+
+  return {
+    id: row.id,
+    title: row.title,
+    shortDescription: row.short_description ?? "",
+    description: row.description,
+    category: row.categories?.[0] ?? "Hackathon",
+    organizer: row.organizer,
+    competitionType: row.competition_type || "Hackathon",
+    mode,
+    location: {
+      locationName: row.location_name ?? undefined,
+      city: row.city ?? undefined,
+      state: row.state ?? undefined,
+    },
+    locationName: row.location_name ?? undefined,
+    city: row.city ?? undefined,
+    state: row.state ?? undefined,
+    isRemote: mode === "Online",
+    registrationStart: toDateOnlyString(row.registration_start),
+    registrationDeadline: toDateOnlyString(row.registration_deadline),
+    eventStartDate: toDateOnlyString(row.event_start_date),
+    eventEndDate: toDateOnlyString(row.event_end_date),
+    teamParticipation,
+    minTeamSize,
+    maxTeamSize,
+    teamSizeLabel: formatTeamSizeLabel(teamParticipation, minTeamSize, maxTeamSize),
+    prizePool: row.prize_pool ?? undefined,
+    prizeDetails: row.prize_details ?? undefined,
+    eventUrl: sanitizeExternalUrl(row.event_url),
+    registrationUrl: sanitizeExternalUrl(
+      row.registration_url ?? row.external_registration_url,
+    ),
+    departmentId,
+    openToAllDepartmentStudents: Boolean(row.open_to_all_department_students),
+    eligibleYears,
+    eligibleSemesters,
+    status: DB_TO_UI_STATUS[row.status] ?? "Draft",
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function logDevSupabaseError(context: string, error: unknown): void {
+  if (import.meta.env.DEV) {
+    console.error(`[HackHub:${context}]`, error);
+  }
+}
+
+function formatHackathonDbError(error: unknown, fallback: string): string {
+  if (!error || typeof error !== "object") return fallback;
+  const message =
+    "message" in error && typeof error.message === "string"
+      ? error.message
+      : "";
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes("row-level security") || normalized.includes("permission denied")) {
+    return "You do not have permission to perform this hackathon action.";
+  }
+  if (normalized.includes("hackathons_reg_dates_valid")) {
+    return "Registration deadline must be on or after the opening date.";
+  }
+  if (normalized.includes("hackathons_event_dates_valid")) {
+    return "Event end date must be on or after the event start date.";
+  }
+  if (normalized.includes("hackathons_reg_before_event_end")) {
+    return "Registration deadline cannot be after the event end date.";
+  }
+  return fallback;
+}
+
+function validateHackathonWriteInput(input: HackathonWriteInput): void {
+  if (!input.title.trim()) throw new Error("Hackathon title is required.");
+  if (!input.shortDescription.trim()) throw new Error("Short description is required.");
+  if (!input.description.trim()) throw new Error("Detailed description is required.");
+  if (!input.organizer.trim()) throw new Error("Organizer name is required.");
+
+  if (input.registrationStart > input.registrationDeadline) {
+    throw new Error("Registration deadline must be on or after the opening date.");
+  }
+  if (input.eventStartDate > input.eventEndDate) {
+    throw new Error("Event end date must be on or after the event start date.");
+  }
+  if (input.registrationDeadline > input.eventEndDate) {
+    throw new Error("Registration deadline cannot be after the event ends.");
+  }
+
+  if (input.teamParticipation === "Team") {
+    if (input.minTeamSize < 1 || input.maxTeamSize < input.minTeamSize) {
+      throw new Error("Maximum team size must be greater than or equal to minimum team size.");
+    }
+  }
+
+  if (!input.openToAllDepartmentStudents) {
+    if (input.eligibleYears.length === 0 || input.eligibleSemesters.length === 0) {
+      throw new Error("Select eligible academic years and semesters.");
+    }
+  }
+
+  if (input.eventUrl?.trim() && !sanitizeExternalUrl(input.eventUrl)) {
+    throw new Error("Event Website URL must be a valid http:// or https:// link.");
+  }
+
+  if (input.registrationUrl?.trim() && !sanitizeExternalUrl(input.registrationUrl)) {
+    throw new Error("Registration URL must be a valid http:// or https:// link.");
+  }
+}
+
+function buildDbWritePayload(
+  departmentName: string,
+  input: HackathonWriteInput,
+) {
+  const minTeamSize = input.teamParticipation === "Solo" ? 1 : input.minTeamSize;
+  const maxTeamSize = input.teamParticipation === "Solo" ? 1 : input.maxTeamSize;
+  const eligibleYears = input.openToAllDepartmentStudents
+    ? []
+    : input.eligibleYears.map(toYearNumber);
+  const eligibleSemesters = input.openToAllDepartmentStudents
+    ? []
+    : input.eligibleSemesters
+        .map(toSemesterNumber)
+        .filter((n): n is number => n !== null);
+
+  return {
+    title: input.title.trim(),
+    short_description: input.shortDescription.trim(),
+    description: input.description.trim(),
+    organizer: input.organizer.trim(),
+    department: departmentName,
+    categories: [input.category.trim() || "Hackathon"],
+    competition_type: input.competitionType.trim() || "Hackathon",
+    mode: input.mode,
+    location_name: input.locationName?.trim() || null,
+    city: input.city?.trim() || null,
+    state: input.state?.trim() || null,
+    min_team_size: minTeamSize,
+    max_team_size: maxTeamSize,
+    registration_start: input.registrationStart,
+    registration_deadline: input.registrationDeadline,
+    event_start_date: input.eventStartDate,
+    event_end_date: input.eventEndDate,
+    open_to_all_department_students: input.openToAllDepartmentStudents,
+    eligible_years: eligibleYears,
+    eligible_semesters: eligibleSemesters,
+    prize_pool: input.prizePool?.trim() || null,
+    prize_details: input.prizeDetails?.trim() || null,
+    event_url: sanitizeExternalUrl(input.eventUrl),
+    registration_url: sanitizeExternalUrl(input.registrationUrl),
+    status: UI_TO_DB_STATUS[input.status] ?? "draft",
+  };
+}
+
+/**
+ * Lists hackathons owned strictly by the authenticated admin's department.
+ * Enforced by Supabase RLS (`admin_profiles.department = hackathons.department`).
+ */
+export async function listDepartmentHackathonsForAdmin(
+  actor: AdminAccessContext,
+): Promise<Hackathon[]> {
+  const departmentName = assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .select(HACKATHON_SELECT_COLUMNS)
+    .eq("department", departmentName)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    logDevSupabaseError("listDepartmentHackathonsForAdmin", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to load department hackathons."),
+    );
+  }
+
+  return ((data ?? []) as unknown as HackathonRow[])
+    .map(mapRowToHackathon)
+    .filter((item): item is Hackathon => item !== null);
+}
+
+/**
+ * Fetches a single hackathon owned by the admin's department.
+ */
+export async function getDepartmentHackathonByIdForAdmin(
+  actor: AdminAccessContext,
+  hackathonId: string,
+): Promise<Hackathon | null> {
+  const departmentName = assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .select(HACKATHON_SELECT_COLUMNS)
+    .eq("id", hackathonId)
+    .eq("department", departmentName)
+    .maybeSingle();
+
+  if (error) {
+    logDevSupabaseError("getDepartmentHackathonByIdForAdmin", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to load hackathon details."),
+    );
+  }
+
+  if (!data) return null;
+  return mapRowToHackathon(data as unknown as HackathonRow);
+}
+
+/**
+ * Creates a hackathon in Supabase assigned to the admin's department.
+ */
+export async function createDepartmentHackathon(
+  actor: AdminAccessContext,
+  input: HackathonWriteInput,
+): Promise<Hackathon> {
+  const departmentName = assertAdminScope(actor);
+  validateHackathonWriteInput(input);
+
+  const payload = {
+    ...buildDbWritePayload(departmentName, input),
+    created_by: actor.userId,
+  };
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .insert(payload)
+    .select(HACKATHON_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("createDepartmentHackathon", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to create hackathon."),
+    );
+  }
+
+  const mapped = mapRowToHackathon(data as unknown as HackathonRow);
+  if (!mapped) {
+    throw new Error("Created hackathon returned invalid department metadata.");
+  }
+  return mapped;
+}
+
+/**
+ * Updates a hackathon owned by the admin's department.
+ */
+export async function updateDepartmentHackathon(
+  actor: AdminAccessContext,
+  hackathonId: string,
+  input: HackathonWriteInput,
+): Promise<Hackathon> {
+  const departmentName = assertAdminScope(actor);
+  validateHackathonWriteInput(input);
+
+  const payload = buildDbWritePayload(departmentName, input);
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .update(payload)
+    .eq("id", hackathonId)
+    .eq("department", departmentName)
+    .select(HACKATHON_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("updateDepartmentHackathon", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to update hackathon."),
+    );
+  }
+
+  const mapped = mapRowToHackathon(data as unknown as HackathonRow);
+  if (!mapped) {
+    throw new Error("Updated hackathon returned invalid department metadata.");
+  }
+  return mapped;
+}
+
+/**
+ * Transitions hackathon publication/lifecycle status within the admin's department.
+ */
+export async function transitionDepartmentHackathonStatus(
+  actor: AdminAccessContext,
+  hackathonId: string,
+  nextStatus: HackathonStatus,
+): Promise<Hackathon> {
+  const departmentName = assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .update({ status: UI_TO_DB_STATUS[nextStatus] })
+    .eq("id", hackathonId)
+    .eq("department", departmentName)
+    .select(HACKATHON_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("transitionDepartmentHackathonStatus", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to update hackathon status."),
+    );
+  }
+
+  const mapped = mapRowToHackathon(data as unknown as HackathonRow);
+  if (!mapped) {
+    throw new Error("Updated hackathon returned invalid department metadata.");
+  }
+  return mapped;
+}
+
+/**
+ * Deletes a Draft hackathon owned by the admin's department.
+ */
+export async function deleteDepartmentDraftHackathon(
+  actor: AdminAccessContext,
+  hackathonId: string,
+): Promise<void> {
+  const departmentName = assertAdminScope(actor);
+
+  const { error } = await supabase
+    .from("hackathons")
+    .delete()
+    .eq("id", hackathonId)
+    .eq("department", departmentName)
+    .eq("status", "draft");
+
+  if (error) {
+    logDevSupabaseError("deleteDepartmentDraftHackathon", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to delete draft hackathon."),
+    );
+  }
+}
+
+export interface StudentEligibilityContext {
+  departmentId: DepartmentId;
+  academicYear: AcademicYear;
+  semester: string;
+}
+
+export type HackathonRegistrationState =
+  | "open"
+  | "closing_soon"
+  | "upcoming"
+  | "registration_closed"
+  | "not_eligible";
+
+export interface HackathonDiscoveryState {
+  state: HackathonRegistrationState;
+  label: string;
+  isEligible: boolean;
+  isRegistrationOpen: boolean;
+  isClosingSoon: boolean;
+  isDeadlinePassed: boolean;
+  isUpcoming: boolean;
+  daysRemaining: number | null;
+}
+
+function parseUtcDayStart(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const ms = Date.parse(`${trimmed}T00:00:00.000Z`);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  const ms = Date.parse(trimmed);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function parseUtcDayEnd(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const ms = Date.parse(`${trimmed}T23:59:59.999Z`);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  const ms = Date.parse(trimmed);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * Single source of truth for combining publication status, registration window,
+ * closing-soon urgency, and student eligibility.
+ */
+export function getHackathonDiscoveryState(
+  hackathon: Hackathon,
+  student?: StudentEligibilityContext | null,
+  nowMs: number = Date.now(),
+): HackathonDiscoveryState {
+  const isEligible = student
+    ? isHackathonVisibleToStudent(hackathon, student)
+    : hackathon.status === "Published";
+
+  const startMs = parseUtcDayStart(hackathon.registrationStart);
+  const deadlineMs = parseUtcDayEnd(hackathon.registrationDeadline);
+
+  const isDeadlinePassed = deadlineMs !== null && nowMs > deadlineMs;
+  const isUpcoming = startMs !== null && nowMs < startMs && !isDeadlinePassed;
+  const daysRemaining =
+    deadlineMs !== null && deadlineMs >= nowMs
+      ? Math.ceil((deadlineMs - nowMs) / (1000 * 60 * 60 * 24))
+      : null;
+  const isClosingSoon =
+    hackathon.status === "Published" &&
+    !isUpcoming &&
+    !isDeadlinePassed &&
+    daysRemaining !== null &&
+    daysRemaining <= 3;
+
+  if (hackathon.status !== "Published" || isDeadlinePassed) {
+    return {
+      state: "registration_closed",
+      label:
+        hackathon.status === "Completed"
+          ? "Completed"
+          : hackathon.status === "Archived"
+          ? "Archived"
+          : "Registration closed",
+      isEligible,
+      isRegistrationOpen: false,
+      isClosingSoon: false,
+      isDeadlinePassed: true,
+      isUpcoming: false,
+      daysRemaining: 0,
+    };
+  }
+
+  if (student && !isEligible) {
+    return {
+      state: "not_eligible",
+      label: "Not eligible",
+      isEligible: false,
+      isRegistrationOpen: false,
+      isClosingSoon: false,
+      isDeadlinePassed: false,
+      isUpcoming,
+      daysRemaining,
+    };
+  }
+
+  if (isUpcoming) {
+    return {
+      state: "upcoming",
+      label: "Upcoming",
+      isEligible,
+      isRegistrationOpen: false,
+      isClosingSoon: false,
+      isDeadlinePassed: false,
+      isUpcoming: true,
+      daysRemaining,
+    };
+  }
+
+  if (isClosingSoon) {
+    return {
+      state: "closing_soon",
+      label:
+        daysRemaining === 1 ? "Closes today" : `Closing in ${daysRemaining}d`,
+      isEligible,
+      isRegistrationOpen: true,
+      isClosingSoon: true,
+      isDeadlinePassed: false,
+      isUpcoming: false,
+      daysRemaining,
+    };
+  }
+
+  return {
+    state: "open",
+    label: "Registration open",
+    isEligible,
+    isRegistrationOpen: true,
+    isClosingSoon: false,
+    isDeadlinePassed: false,
+    isUpcoming: false,
+    daysRemaining,
+  };
+}
+
+/**
+ * Evaluates student visibility rules:
+ * 1. Hackathon status is Published.
+ * 2. Hackathon department matches the student's department.
+ * 3. Student meets the academic year eligibility (or open to all).
+ * 4. Student meets the semester eligibility (or open to all).
+ */
+export function isHackathonVisibleToStudent(
+  hackathon: Hackathon,
+  student: StudentEligibilityContext,
+): boolean {
+  if (hackathon.status !== "Published") {
+    return false;
+  }
+
+  if (hackathon.departmentId !== student.departmentId) {
+    return false;
+  }
+
+  if (hackathon.openToAllDepartmentStudents) {
+    return true;
+  }
+
+  const yearAllowed =
+    hackathon.eligibleYears.length === 0 ||
+    hackathon.eligibleYears.includes(student.academicYear);
+  if (!yearAllowed) {
+    return false;
+  }
+
+  const semesterAllowed =
+    hackathon.eligibleSemesters.length === 0 ||
+    hackathon.eligibleSemesters.includes(student.semester);
+
+  return semesterAllowed;
+}
+
+/**
+ * Lists student profiles belonging strictly to the authenticated admin's department.
+ * Enforced by Supabase RLS (`admin_profiles.department = profiles.department`).
+ */
+export async function listDepartmentStudentsForAdmin(
+  actor: AdminAccessContext,
+): Promise<StudentProfile[]> {
+  const departmentName = assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(
+      "id, full_name, register_number, college_email, department, academic_year, semester, updated_at",
+    )
+    .eq("department", departmentName)
+    .order("full_name", { ascending: true });
+
+  if (error) {
+    logDevSupabaseError("listDepartmentStudentsForAdmin", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to load department students."),
+    );
+  }
+
+  interface AdminStudentRow {
+    id: string;
+    full_name: string;
+    register_number: string;
+    college_email: string;
+    department: string;
+    academic_year: number;
+    semester: number;
+    updated_at: string;
+  }
+
+  return ((data ?? []) as AdminStudentRow[])
+    .map((row): StudentProfile | null => {
+      const deptId = resolveDepartmentId(row.department);
+      const dept = deptId ? getDepartmentById(deptId) : null;
+      const academicYear = fromYearNumber(Number(row.academic_year));
+      const semester = fromSemesterNumber(Number(row.semester));
+      if (!dept || !academicYear || !semester) return null;
+
+      return {
+        id: row.id,
+        fullName: row.full_name,
+        registerNumber: row.register_number,
+        collegeEmail: row.college_email,
+        departmentId: dept.id,
+        department: dept.name,
+        academicYear,
+        semester,
+        updatedAt: row.updated_at,
+      };
+    })
+    .filter((item): item is StudentProfile => item !== null);
+}
+
+/**
+ * Fetches published competitions visible to the signed-in student from Supabase.
+ * Enforced both by Supabase RLS (`status = 'published'` + department + eligibility)
+ * and verified with `isHackathonVisibleToStudent`.
+ */
+export async function listEligibleHackathonsForStudent(
+  student: StudentProfile | null,
+): Promise<Hackathon[]> {
+  if (!student) return [];
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .select(HACKATHON_SELECT_COLUMNS)
+    .eq("status", "published")
+    .eq("department", student.department)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    logDevSupabaseError("listEligibleHackathonsForStudent", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to load published hackathons."),
+    );
+  }
+
+  const context: StudentEligibilityContext = {
+    departmentId: student.departmentId,
+    academicYear: student.academicYear,
+    semester: student.semester,
+  };
+
+  return ((data ?? []) as unknown as HackathonRow[])
+    .map(mapRowToHackathon)
+    .filter(
+      (hackathon): hackathon is Hackathon =>
+        hackathon !== null && isHackathonVisibleToStudent(hackathon, context),
+    );
+}
+
+interface SavedHackathonRow {
+  id: string;
+  student_id: string;
+  hackathon_id: string;
+  created_at: string;
+}
+
+interface RegistrationJoinedHackathonRow {
+  id: string;
+  title: string;
+  registration_deadline: string;
+  event_start_date: string;
+  event_end_date: string;
+  mode: string;
+  status: DbHackathonStatus;
+}
+
+interface RegistrationRow {
+  id: string;
+  student_id: string;
+  hackathon_id: string;
+  registration_status: RegistrationStatus;
+  team_name: string | null;
+  academic_year_snapshot: number;
+  semester_snapshot: number;
+  department_snapshot: string;
+  registered_at: string;
+  updated_at: string;
+  hackathons: RegistrationJoinedHackathonRow | RegistrationJoinedHackathonRow[] | null;
+}
+
+async function requireAuthenticatedStudentId(): Promise<string> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    throw new Error("Please sign in to continue.");
+  }
+  return data.user.id;
+}
+
+function formatStudentActionError(error: unknown, fallback: string): string {
+  if (!error || typeof error !== "object") return fallback;
+  const code = "code" in error && typeof error.code === "string" ? error.code : "";
+  const message =
+    "message" in error && typeof error.message === "string" ? error.message : "";
+  const normalized = message.toLowerCase();
+
+  if (code === "23505" || normalized.includes("duplicate key")) {
+    if (normalized.includes("saved_hackathons")) {
+      return "This hackathon is already saved.";
+    }
+    if (normalized.includes("registrations")) {
+      return "You already have a registration record for this hackathon.";
+    }
+  }
+
+  if (normalized.includes("row-level security") || normalized.includes("permission denied")) {
+    return "You are not authorized or eligible to perform this action.";
+  }
+
+  if (message.trim()) {
+    return message;
+  }
+
+  return fallback;
+}
+
+function mapSavedHackathonRow(row: SavedHackathonRow): SavedHackathonRecord {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    hackathonId: row.hackathon_id,
+    createdAt: row.created_at,
+  };
+}
+
+function mapRegistrationRow(row: RegistrationRow): HackathonRegistrationRecord {
+  const joined = Array.isArray(row.hackathons)
+    ? row.hackathons[0] ?? null
+    : row.hackathons ?? null;
+  const mode: CompetitionMode =
+    joined?.mode === "Online" || joined?.mode === "Offline" || joined?.mode === "Hybrid"
+      ? joined.mode
+      : "Offline";
+
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    hackathonId: row.hackathon_id,
+    registrationStatus: row.registration_status,
+    teamName: row.team_name,
+    academicYearSnapshot: Number(row.academic_year_snapshot),
+    semesterSnapshot: Number(row.semester_snapshot),
+    departmentSnapshot: row.department_snapshot,
+    registeredAt: row.registered_at,
+    updatedAt: row.updated_at,
+    hackathon: joined
+      ? {
+          id: joined.id,
+          title: joined.title,
+          registrationDeadline: toDateOnlyString(joined.registration_deadline),
+          eventStartDate: toDateOnlyString(joined.event_start_date),
+          eventEndDate: toDateOnlyString(joined.event_end_date),
+          mode,
+          status: DB_TO_UI_STATUS[joined.status] ?? "Published",
+        }
+      : null,
+  };
+}
+
+/**
+ * Lists the authenticated student's bookmarked hackathons from `public.saved_hackathons`.
+ */
+export async function listStudentSavedHackathons(): Promise<SavedHackathonRecord[]> {
+  const studentId = await requireAuthenticatedStudentId();
+
+  const { data, error } = await supabase
+    .from("saved_hackathons")
+    .select("id, student_id, hackathon_id, created_at")
+    .eq("student_id", studentId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    logDevSupabaseError("listStudentSavedHackathons", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to load saved hackathons."),
+    );
+  }
+
+  return ((data ?? []) as SavedHackathonRow[]).map(mapSavedHackathonRow);
+}
+
+/**
+ * Bookmarks an eligible published hackathon for the authenticated student.
+ */
+export async function saveStudentHackathon(
+  hackathonId: string,
+): Promise<SavedHackathonRecord> {
+  const studentId = await requireAuthenticatedStudentId();
+
+  const { data, error } = await supabase
+    .from("saved_hackathons")
+    .insert({
+      student_id: studentId,
+      hackathon_id: hackathonId,
+    })
+    .select("id, student_id, hackathon_id, created_at")
+    .single();
+
+  if (error) {
+    logDevSupabaseError("saveStudentHackathon", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to save hackathon."),
+    );
+  }
+
+  return mapSavedHackathonRow(data as SavedHackathonRow);
+}
+
+/**
+ * Removes a bookmark owned by the authenticated student.
+ */
+export async function removeStudentSavedHackathon(
+  hackathonId: string,
+): Promise<void> {
+  const studentId = await requireAuthenticatedStudentId();
+
+  const { error } = await supabase
+    .from("saved_hackathons")
+    .delete()
+    .eq("student_id", studentId)
+    .eq("hackathon_id", hackathonId);
+
+  if (error) {
+    logDevSupabaseError("removeStudentSavedHackathon", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to remove saved hackathon."),
+    );
+  }
+}
+
+const REGISTRATION_SELECT_COLUMNS =
+  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, hackathons (id, title, registration_deadline, event_start_date, event_end_date, mode, status)";
+
+/**
+ * Lists the authenticated student's internal hackathon registrations from `public.registrations`.
+ */
+export async function listStudentRegistrations(): Promise<HackathonRegistrationRecord[]> {
+  const studentId = await requireAuthenticatedStudentId();
+
+  const { data, error } = await supabase
+    .from("registrations")
+    .select(REGISTRATION_SELECT_COLUMNS)
+    .eq("student_id", studentId)
+    .order("registered_at", { ascending: false });
+
+  if (error) {
+    logDevSupabaseError("listStudentRegistrations", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to load your registrations."),
+    );
+  }
+
+  return ((data ?? []) as unknown as RegistrationRow[]).map(mapRegistrationRow);
+}
+
+/**
+ * Creates an internal hackathon registration for the authenticated student.
+ * Academic/department snapshots, eligibility, and deadlines are enforced server-side.
+ */
+export async function registerStudentForHackathon(input: {
+  hackathonId: string;
+  teamName?: string;
+}): Promise<HackathonRegistrationRecord> {
+  const studentId = await requireAuthenticatedStudentId();
+
+  const { data, error } = await supabase
+    .from("registrations")
+    .insert({
+      student_id: studentId,
+      hackathon_id: input.hackathonId,
+      team_name: input.teamName?.trim() || null,
+    })
+    .select(REGISTRATION_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("registerStudentForHackathon", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to complete registration."),
+    );
+  }
+
+  return mapRegistrationRow(data as unknown as RegistrationRow);
+}
+
+/**
+ * Cancels an active registration owned by the authenticated student.
+ */
+export async function cancelStudentRegistration(
+  registrationId: string,
+): Promise<HackathonRegistrationRecord> {
+  const studentId = await requireAuthenticatedStudentId();
+
+  const { data, error } = await supabase
+    .from("registrations")
+    .update({ registration_status: "cancelled" })
+    .eq("id", registrationId)
+    .eq("student_id", studentId)
+    .select(REGISTRATION_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("cancelStudentRegistration", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to cancel registration."),
+    );
+  }
+
+  return mapRegistrationRow(data as unknown as RegistrationRow);
+}

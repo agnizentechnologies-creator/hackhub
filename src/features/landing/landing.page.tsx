@@ -1,0 +1,40 @@
+import * as React from "react";
+import { useLocation } from "react-router-dom";
+import { Navbar } from "@/components/navigation/navbar";
+import { HeroSection } from "./sections/hero-section";
+import { FeaturesSection } from "./sections/features-section";
+import { HowItWorksSection } from "./sections/how-it-works-section";
+import { HackathonPreviewSection } from "./sections/hackathon-preview-section";
+import { CTASection } from "./sections/cta-section";
+import { FooterSection } from "./sections/footer-section";
+
+/**
+ * HackHub Campus landing page.
+ * Supports smooth hash scrolling (e.g. `/#how-it-works`) from internal routes.
+ */
+export function LandingPage() {
+  const location = useLocation();
+
+  React.useEffect(() => {
+    if (!location.hash) return;
+    const id = location.hash.slice(1);
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [location.hash]);
+
+  return (
+    <div className="bg-background">
+      <Navbar />
+      <main>
+        <HeroSection />
+        <FeaturesSection />
+        <HowItWorksSection />
+        <HackathonPreviewSection />
+        <CTASection />
+        <FooterSection />
+      </main>
+    </div>
+  );
+}
