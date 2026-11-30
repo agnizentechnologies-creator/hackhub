@@ -14,15 +14,15 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANTS = {
   primary:
-    "bg-accent text-white hover:bg-accent-hover active:bg-accent-hover focus-visible:ring-accent focus-visible:ring-offset-surface shadow-sm",
+    "bg-[#DB2777] text-white border border-[#BE185D] font-semibold hover:bg-[#BE185D] active:bg-[#9D174D] focus-visible:ring-[#7C3AED] focus-visible:ring-offset-surface shadow-2xs",
   secondary:
-    "bg-surface text-primary border border-border hover:bg-muted/80 hover:border-primary/20 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-surface shadow-2xs",
+    "bg-surface text-primary border border-border hover:bg-muted/80 hover:border-primary/30 active:bg-muted focus-visible:ring-[#7C3AED] focus-visible:ring-offset-surface shadow-2xs",
   outline:
-    "bg-transparent text-primary border border-border hover:bg-surface hover:border-primary/30 active:bg-muted/60 focus-visible:ring-accent focus-visible:ring-offset-background",
+    "bg-transparent text-primary border border-primary/25 hover:bg-muted/70 hover:border-primary/50 active:bg-muted focus-visible:ring-[#7C3AED] focus-visible:ring-offset-background",
   ghost:
-    "text-secondary-text hover:text-primary hover:bg-muted/80 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-surface",
+    "text-secondary-text hover:text-primary hover:bg-muted/80 active:bg-muted focus-visible:ring-[#7C3AED] focus-visible:ring-offset-surface",
   danger:
-    "bg-danger text-white hover:bg-danger/90 active:bg-danger/85 focus-visible:ring-danger focus-visible:ring-offset-surface shadow-sm",
+    "bg-danger text-white border border-danger hover:bg-danger/90 active:bg-danger/85 focus-visible:ring-danger focus-visible:ring-offset-surface shadow-2xs",
 } as const;
 
 const BUTTON_SIZES = {

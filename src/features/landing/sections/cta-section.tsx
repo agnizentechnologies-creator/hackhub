@@ -1,26 +1,35 @@
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function CTASection() {
   return (
-    <section className="pt-24 pb-28 sm:pt-32 sm:pb-36">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-lg border border-border bg-surface p-8 sm:p-12 text-center">
-          <h2 className="text-3xl sm:text-4xl font-semibold text-primary tracking-tight mb-4">
-            Ready to build your next idea?
-          </h2>
-          <p className="text-lg text-secondary-text max-w-lg mx-auto mb-10 leading-relaxed">
-            Discover opportunities, participate in hackathons, and keep track of
-            your progress.
+    <section className="py-20 sm:py-28 bg-surface">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {/* High-Contrast Editorial CTA */}
+        <div className="rounded-3xl border border-[#1E293B] bg-[#0B0F19] px-6 py-12 sm:px-12 sm:py-16 text-center text-[#F8FAFC]">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#F472B6] mb-3">
+            Start Building
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-white max-w-2xl mx-auto text-balance">
+            READY TO SHIP YOUR NEXT IDEA?
+          </h2>
+          <p className="mt-4 text-base text-[#A1A19A] max-w-lg mx-auto leading-relaxed">
+            Discover upcoming campus hackathons, build with your team, and track your progress.
+          </p>
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link to="/hackathons">
-              <Button size="lg" className="w-full sm:w-auto">
+              <Button size="lg" className="w-full sm:w-auto rounded-full px-7">
                 Explore Hackathons
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Button>
             </Link>
             <Link to="/signup">
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto">
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto rounded-full px-7 border-white/25 text-white hover:bg-white/10 hover:text-white"
+              >
                 Create Account
               </Button>
             </Link>

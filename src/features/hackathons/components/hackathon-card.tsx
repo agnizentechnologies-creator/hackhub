@@ -87,7 +87,7 @@ export function HackathonCard({
     : "Eligible Students";
 
   return (
-    <article className="group h-full flex flex-col justify-between rounded-xl border border-border bg-surface p-5 shadow-sm hover:border-primary/20 hover:shadow-md transition-all duration-150">
+    <article className="group h-full flex flex-col justify-between rounded-2xl border border-border bg-surface p-5 transition-all duration-150 hover:border-[#7C3AED]/60 hover:shadow-md">
       <div className="space-y-3.5">
         {/* Top: Organizer identity + Title + Status */}
         <div className="flex items-start justify-between gap-3">
@@ -96,21 +96,21 @@ export function HackathonCard({
               <img
                 src={hackathon.organizerLogoUrl}
                 alt={`${hackathon.organizer} logo`}
-                className="h-10 w-10 shrink-0 rounded-lg border border-border object-contain bg-surface p-1"
+                className="h-10 w-10 shrink-0 rounded-xl border border-border object-contain bg-surface p-1"
               />
             ) : (
               <span
                 aria-hidden="true"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-accent/15 bg-accent/8 text-xs font-semibold text-accent"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#7C3AED]/30 bg-gradient-to-br from-[#DB2777] to-[#7C3AED] text-xs font-bold text-white"
               >
                 {organizerInitials}
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-xs font-medium text-secondary-text truncate">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text truncate">
                 {hackathon.organizer}
               </p>
-              <h3 className="mt-0.5 text-[15px] sm:text-base font-semibold text-primary group-hover:text-accent transition-colors leading-snug line-clamp-2">
+              <h3 className="mt-0.5 text-base font-bold text-primary group-hover:text-[#BE185D] transition-colors leading-snug line-clamp-2 tracking-tight">
                 {hackathon.title}
               </h3>
             </div>
@@ -130,8 +130,8 @@ export function HackathonCard({
                 className={cn(
                   "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
                   isSaved
-                    ? "border-accent/30 bg-accent/10 text-accent"
-                    : "border-border bg-surface text-secondary-text hover:text-primary hover:bg-muted",
+                    ? "border-[#DB2777] bg-[#FCE7F3] text-[#9D174D]"
+                    : "border-border bg-surface text-secondary-text hover:text-primary hover:border-primary/40",
                 )}
               >
                 <Bookmark
@@ -182,17 +182,15 @@ export function HackathonCard({
           {department && (
             <Badge variant="primary">{department.name}</Badge>
           )}
-          {studentEligibility && (
-            <Badge variant={discovery.isEligible ? "success" : "danger"}>
-              {discovery.isEligible ? "Eligible" : "Not eligible"}
-            </Badge>
-          )}
+          {category && <Badge variant="violet">{category}</Badge>}
           {registration && (
             <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
-              Status: {registration.registrationStatus}
+              {registration.registrationStatus}
             </Badge>
           )}
-          {category && <Badge variant="violet">{category}</Badge>}
+          {!registration && studentEligibility && !discovery.isEligible && (
+            <Badge variant="danger">Not eligible</Badge>
+          )}
           {showCompetitionType && (
             <Badge variant="default">{competitionType}</Badge>
           )}

@@ -55,23 +55,23 @@ export function AdminQuickActions() {
             <Link
               key={action.id}
               to={action.href}
-              className="group rounded-xl border border-border bg-surface p-4 shadow-sm hover:border-primary/20 hover:shadow-md transition-all duration-150 flex items-start justify-between gap-3"
+              className="group rounded-lg border border-border bg-surface px-3.5 py-3 hover:border-[#DB2777]/50 hover:bg-muted/30 transition-all duration-150 flex items-center justify-between gap-3"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${action.iconClass}`}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${action.iconClass}`}>
                   <Icon className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
+                  <p className="text-xs font-semibold text-primary group-hover:text-accent transition-colors">
                     {action.label}
                   </p>
-                  <p className="mt-0.5 text-xs text-secondary-text line-clamp-1">
+                  <p className="mt-0.5 text-[11px] text-secondary-text line-clamp-1">
                     {action.description}
                   </p>
                 </div>
               </div>
               <ArrowRight
-                className="w-4 h-4 shrink-0 text-secondary-text group-hover:text-accent group-hover:translate-x-0.5 transition-all mt-0.5"
+                className="w-3.5 h-3.5 shrink-0 text-secondary-text group-hover:text-accent group-hover:translate-x-0.5 transition-all"
                 aria-hidden="true"
               />
             </Link>

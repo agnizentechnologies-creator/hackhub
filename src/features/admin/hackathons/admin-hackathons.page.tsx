@@ -439,29 +439,29 @@ export function AdminHackathonsPage() {
                 <tbody className="divide-y divide-border">
                   {filteredHackathons.map((item) => (
                     <tr key={item.id} className="hover:bg-background/50 transition-colors">
-                      <td className="py-3.5 px-4 min-w-[200px]">
+                      <td className="py-3 px-4 min-w-[200px]">
                         <p className="font-semibold text-primary text-sm">{item.title}</p>
                         <p className="text-[11px] text-secondary-text">
                           {item.organizer} · {item.mode}
                         </p>
                       </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap text-primary">
+                      <td className="py-3 px-3 whitespace-nowrap text-primary">
                         {item.category}
                       </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap text-secondary-text tabular-nums">
+                      <td className="py-3 px-3 whitespace-nowrap text-secondary-text tabular-nums">
                         {formatShortDate(item.registrationDeadline)}
                       </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap text-secondary-text tabular-nums">
+                      <td className="py-3 px-3 whitespace-nowrap text-secondary-text tabular-nums">
                         {formatShortDate(item.eventStartDate)} –{" "}
                         {formatShortDate(item.eventEndDate)}
                       </td>
-                      <td className="py-3.5 px-3 max-w-[200px] text-secondary-text">
+                      <td className="py-3 px-3 max-w-[200px] text-secondary-text">
                         {formatEligibilitySummary(item)}
                       </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <Badge variant={STATUS_VARIANTS[item.status]}>{item.status}</Badge>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3 px-4 whitespace-nowrap">
                         {renderRowActions(item)}
                       </td>
                     </tr>

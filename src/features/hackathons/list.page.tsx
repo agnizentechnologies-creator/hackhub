@@ -241,19 +241,19 @@ export function HackathonsList() {
 
   return (
     <section className="space-y-6 pb-12">
-      {/* Clean Typographic Page Introduction */}
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pt-1">
-        <div className="space-y-1.5">
+      {/* 1. Page Header */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-5 pt-1">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-[28px] font-semibold text-primary tracking-tight leading-tight">
-              Explore Hackathons &amp; Competitions
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight leading-tight">
+              Explore Hackathons
             </h1>
             {studentSignedInWithProfile && profile && (
               <Badge variant="primary">{profile.department}</Badge>
             )}
           </div>
           <p className="text-sm text-secondary-text max-w-2xl leading-relaxed">
-            Discover hackathons, coding challenges, ideathons, innovation events, and competitions to showcase your skills.
+            Discover hackathons, coding challenges, ideathons, and competitions tailored to your campus eligibility.
           </p>
         </div>
 
@@ -264,53 +264,136 @@ export function HackathonsList() {
         )}
       </header>
 
-      {/* Horizontal Category Pill Shortcuts */}
-      <div
-        role="navigation"
-        aria-label="Competition category shortcuts"
-        className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0"
-      >
-        <button
-          type="button"
-          onClick={() => updateUrlParam("category", "all")}
-          className={cn(
-            "shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer",
-            filters.category === "all"
-              ? "border-accent bg-accent text-white shadow-sm"
-              : "border-border bg-surface text-secondary-text hover:border-primary/25 hover:text-primary",
-          )}
-        >
-          All
-        </button>
-        {categories.map((category) => {
-          const isSelected = filters.category === category;
-          return (
-            <button
-              key={category}
+      {/* 2. Compact Search, Quick Filters & Category Bar */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center rounded-xl border border-border bg-surface p-2 shadow-2xs">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={filters.search}
+              onChange={(event) => updateUrlParam("q", event.target.value)}
+              placeholder="Search hackathons, organizers, or keywords..."
+              aria-label="Search competitions, organizers, or keywords"
+              className="flex h-10 w-full rounded-lg bg-transparent pl-9 pr-8 py-2 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
+            />
+            {filters.search && (
+              <button
+                type="button"
+                onClick={() => updateUrlParam("q", "")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-secondary-text hover:bg-muted hover:text-primary transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0 sm:border-l sm:border-border sm:pl-2">
+            <Button
               type="button"
-              onClick={() =>
-                updateUrlParam("category", isSelected ? "all" : category)
-              }
-              aria-pressed={isSelected}
-              className={cn(
-                "shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer",
-                isSelected
-                  ? "border-violet-600 bg-violet-600 text-white shadow-sm"
-                  : "border-border bg-surface text-secondary-text hover:border-violet-300 hover:bg-violet-50/60 hover:text-violet-700",
-              )}
+              variant="secondary"
+              size="sm"
+              className="lg:hidden h-9"
+              onClick={() => setMobileDrawerOpen(true)}
             >
-              {category}
-            </button>
-          );
-        })}
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              Filters
+              {sidebarFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">
+                  {sidebarFilterCount}
+                </span>
+              )}
+            </Button>
+
+            {studentSignedInWithProfile && (
+              <button
+                type="button"
+                onClick={() => setSavedOnly((prev) => !prev)}
+                aria-pressed={savedOnly}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
+                  savedOnly
+                    ? "border-[#DB2777] bg-[#FCE7F3] text-[#9D174D]"
+                    : "border-border bg-background/70 text-secondary-text hover:text-primary",
+                )}
+              >
+                <Bookmark
+                  className={cn("w-3.5 h-3.5", savedOnly && "fill-current")}
+                  aria-hidden="true"
+                />
+                Saved ({savedIds.size})
+              </button>
+            )}
+
+            <div className="w-full sm:w-44">
+              <Select
+                aria-label="Sort competitions"
+                options={COMPETITION_SORT_OPTIONS}
+                value={filters.sortBy}
+                onChange={(event) =>
+                  setLocalFilters((prev) => ({
+                    ...prev,
+                    sortBy: event.target.value as CompetitionSortOption,
+                  }))
+                }
+                className="h-9 text-xs border-border bg-background/70 hover:bg-muted/60"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Horizontal Category Pill Shortcuts */}
+        <div
+          role="navigation"
+          aria-label="Competition category shortcuts"
+          className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0"
+        >
+          <button
+            type="button"
+            onClick={() => updateUrlParam("category", "all")}
+            className={cn(
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer",
+              filters.category === "all"
+                ? "border-[#DB2777] bg-[#DB2777] text-white shadow-2xs"
+                : "border-border bg-surface text-secondary-text hover:border-primary/25 hover:text-primary",
+            )}
+          >
+            All Categories
+          </button>
+          {categories.map((category) => {
+            const isSelected = filters.category === category;
+            return (
+              <button
+                key={category}
+                type="button"
+                onClick={() =>
+                  updateUrlParam("category", isSelected ? "all" : category)
+                }
+                aria-pressed={isSelected}
+                className={cn(
+                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer",
+                  isSelected
+                    ? "border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs"
+                    : "border-border bg-surface text-secondary-text hover:border-[#7C3AED]/40 hover:bg-[#EDE9FE]/50 hover:text-[#6D28D9]",
+                )}
+              >
+                {category}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Main Directory: Left Filter Sidebar + Right Results Area */}
+      {/* 3. Main Directory: Left Filter Rail + Right Results Grid */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        {/* Desktop Filter Sidebar (272px) */}
+        {/* Desktop Filter Sidebar */}
         <aside
           aria-label="Competition filters"
-          className="hidden lg:block w-[272px] shrink-0 rounded-xl border border-border bg-surface p-5 shadow-sm"
+          className="hidden lg:block w-[256px] shrink-0 rounded-xl border border-border bg-surface p-5"
         >
           <FilterSidebar
             filters={filters}
@@ -323,67 +406,6 @@ export function HackathonsList() {
 
         {/* Right Results Column */}
         <div className="flex-1 min-w-0 space-y-4">
-          {/* Unified Search + Sort Bar */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center rounded-xl border border-border bg-surface p-2 shadow-sm">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={filters.search}
-                onChange={(event) => updateUrlParam("q", event.target.value)}
-                placeholder="Search competitions, organizers, or keywords..."
-                aria-label="Search competitions, organizers, or keywords"
-                className="flex h-10 w-full rounded-lg bg-transparent pl-9 pr-8 py-2 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
-              />
-              {filters.search && (
-                <button
-                  type="button"
-                  onClick={() => updateUrlParam("q", "")}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-secondary-text hover:bg-muted hover:text-primary transition-colors cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 sm:border-l sm:border-border sm:pl-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="lg:hidden h-9"
-                onClick={() => setMobileDrawerOpen(true)}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                Filters
-                {sidebarFilterCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">
-                    {sidebarFilterCount}
-                  </span>
-                )}
-              </Button>
-
-              <div className="w-full sm:w-48">
-                <Select
-                  aria-label="Sort competitions"
-                  options={COMPETITION_SORT_OPTIONS}
-                  value={filters.sortBy}
-                  onChange={(event) =>
-                    setLocalFilters((prev) => ({
-                      ...prev,
-                      sortBy: event.target.value as CompetitionSortOption,
-                    }))
-                  }
-                  className="h-9 text-xs border-transparent bg-background/70 hover:bg-muted/60"
-                />
-              </div>
-            </div>
-          </div>
-
           {/* Results Count & Active Filter Chips */}
           <div className="space-y-2.5 px-0.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -413,26 +435,6 @@ export function HackathonsList() {
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   Clear all
-                </button>
-              )}
-
-              {studentSignedInWithProfile && (
-                <button
-                  type="button"
-                  onClick={() => setSavedOnly((prev) => !prev)}
-                  aria-pressed={savedOnly}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
-                    savedOnly
-                      ? "border-accent/40 bg-accent/10 text-accent"
-                      : "border-border bg-surface text-secondary-text hover:text-primary",
-                  )}
-                >
-                  <Bookmark
-                    className={cn("w-3 h-3", savedOnly && "fill-current")}
-                    aria-hidden="true"
-                  />
-                  Saved ({savedIds.size})
                 </button>
               )}
             </div>

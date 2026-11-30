@@ -209,16 +209,19 @@ export function StudentDashboard() {
   ];
 
   return (
-    <section className="space-y-8 pb-12">
+    <section className="space-y-7 pb-12">
       {/* 1. Welcome & Academic Overview */}
-      <header className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1.5 min-w-0">
-          <h1 className="text-2xl sm:text-[28px] font-semibold text-primary tracking-tight leading-tight">
+      <header className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
+        <div className="space-y-2 min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#BE185D]">
+            Student Innovation Workspace
+          </p>
+          <h1 className="text-2xl sm:text-4xl font-bold text-primary tracking-[-0.03em] leading-tight">
             Welcome back, {profile.fullName}
           </h1>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-secondary-text">
-            <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-              <GraduationCap className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+              <GraduationCap className="w-4 h-4 text-[#7C3AED] shrink-0" aria-hidden="true" />
               {profile.department}
             </span>
             <span aria-hidden="true">·</span>
@@ -239,7 +242,7 @@ export function StudentDashboard() {
             Edit Profile
           </Button>
           <Link to="/hackathons">
-            <Button size="sm">
+            <Button size="sm" className="rounded-full">
               <Compass className="w-4 h-4" aria-hidden="true" />
               Explore Hackathons
             </Button>
@@ -247,37 +250,326 @@ export function StudentDashboard() {
         </div>
       </header>
 
-      {/* 2. Activity Metrics */}
-      <section aria-label="Activity summary" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Workspace Quick-Jump Bar */}
+      <nav
+        aria-label="Dashboard sections"
+        className="flex items-center gap-1.5 overflow-x-auto pb-1"
+      >
+        {[
+          { href: "#participation", label: "My Registrations" },
+          { href: "#teams", label: "My Teams" },
+          { href: "#saved", label: "Saved" },
+          { href: "#discover", label: "Discover" },
+          { href: "#notifications", label: "Notifications" },
+          { href: "#profile", label: "Profile" },
+        ].map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            className="inline-flex items-center rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-secondary-text hover:border-[#EC4899] hover:text-primary transition-colors whitespace-nowrap shrink-0"
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      {/* 2. Activity Statistics */}
+      <section aria-label="Activity summary" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {activityMetrics.map((metric) => {
           const Icon = metric.icon;
           return (
-            <Card key={metric.label} padding="sm" className="flex items-center justify-between gap-3 hover:border-primary/20 transition-colors">
-              <div>
-                <p className="text-xs font-medium text-secondary-text">{metric.label}</p>
-                <p className="mt-1.5 text-2xl font-semibold text-primary tabular-nums leading-none">
+            <div
+              key={metric.label}
+              className="rounded-xl border border-border bg-surface p-4 flex items-center justify-between gap-3 hover:border-[#7C3AED]/60 transition-colors"
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text truncate">
+                  {metric.label}
+                </p>
+                <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-primary tabular-nums leading-none tracking-tight">
                   {metric.value}
                 </p>
               </div>
               <span
                 className={cn(
-                  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border",
                   metric.iconClass,
                 )}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
               </span>
-            </Card>
+            </div>
           );
         })}
       </section>
 
       {/* Main Two-Column Student Workspace */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-        {/* Primary Column: Discover Hackathons (open layout, no nested cards) + My Participation */}
+        {/* Primary Column: My Registrations -> My Teams -> Saved Hackathons -> Discover */}
         <div className="space-y-8 lg:col-span-8 min-w-0">
-          {/* 3. Discover Hackathons */}
-          <section className="space-y-4">
+          {/* 3. My Registrations */}
+          <Card id="participation" padding="none" className="overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-primary">
+                  My Registrations
+                </h2>
+              </div>
+              <span className="text-xs text-secondary-text tabular-nums">
+                {registrations.length} {registrations.length === 1 ? "entry" : "entries"}
+              </span>
+            </div>
+
+            {isRegistrationsLoading ? (
+              <div className="p-5 space-y-2.5">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-10 rounded-md bg-background/70 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : isRegistrationsError ? (
+              <div className="p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
+                <span>
+                  {registrationsError instanceof Error
+                    ? registrationsError.message
+                    : "Unable to load your registrations."}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => refetchRegistrations()}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+              </div>
+            ) : registrations.length > 0 ? (
+              <>
+                {/* Mobile Stacked List */}
+                <ul className="divide-y divide-border sm:hidden">
+                  {registrations.map((entry) => {
+                    const matchedHackathon = hackathonsById.get(entry.hackathonId);
+                    return (
+                      <li key={entry.id} className="p-4 space-y-2 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-primary leading-snug">
+                            {entry.hackathon?.title ?? "Competition"}
+                          </p>
+                          <Badge
+                            variant={
+                              entry.registrationStatus === "registered"
+                                ? "success"
+                                : entry.registrationStatus === "cancelled"
+                                ? "danger"
+                                : entry.registrationStatus === "completed"
+                                ? "primary"
+                                : "warning"
+                            }
+                          >
+                            {entry.registrationStatus}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-secondary-text">
+                          <span>Team: {entry.teamName ?? "Solo"}</span>
+                          <span>Registered {formatShortDate(entry.registeredAt)}</span>
+                          {entry.hackathon?.registrationDeadline && (
+                            <span>Due {formatShortDate(entry.hackathon.registrationDeadline)}</span>
+                          )}
+                        </div>
+                        {matchedHackathon && (
+                          <div className="pt-1">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => setSelectedHackathon(matchedHackathon)}
+                            >
+                              Manage Registration
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Desktop Table */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-background/60 text-secondary-text">
+                        <th className="py-2.5 px-5 font-medium">Competition</th>
+                        <th className="py-2.5 px-3 font-medium">Status</th>
+                        <th className="py-2.5 px-3 font-medium">Team</th>
+                        <th className="py-2.5 px-3 font-medium">Deadline</th>
+                        <th className="py-2.5 px-3 font-medium">Registered</th>
+                        <th className="py-2.5 px-5 font-medium text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {registrations.map((entry) => {
+                        const matchedHackathon = hackathonsById.get(entry.hackathonId);
+                        return (
+                          <tr key={entry.id} className="hover:bg-background/60 transition-colors">
+                            <td className="py-3 px-5 font-medium text-primary">
+                              {entry.hackathon?.title ?? "Competition"}
+                            </td>
+                            <td className="py-3 px-3">
+                              <Badge
+                                variant={
+                                  entry.registrationStatus === "registered"
+                                    ? "success"
+                                    : entry.registrationStatus === "cancelled"
+                                    ? "danger"
+                                    : entry.registrationStatus === "completed"
+                                    ? "primary"
+                                    : "warning"
+                                }
+                              >
+                                {entry.registrationStatus}
+                              </Badge>
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text">
+                              {entry.teamName ?? "Solo"}
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text tabular-nums">
+                              {entry.hackathon?.registrationDeadline
+                                ? formatShortDate(entry.hackathon.registrationDeadline)
+                                : "—"}
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text tabular-nums">
+                              {formatShortDate(entry.registeredAt)}
+                            </td>
+                            <td className="py-3 px-5 text-right">
+                              {matchedHackathon ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setSelectedHackathon(matchedHackathon)}
+                                >
+                                  Manage
+                                </Button>
+                              ) : (
+                                <span className="text-secondary-text">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <div className="p-5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-dashed border-border bg-background/60 px-4 py-5">
+                  <p className="text-sm text-secondary-text">
+                    You have not registered for any hackathons yet.
+                  </p>
+                  <Link to="/hackathons" className="shrink-0">
+                    <Button type="button" variant="secondary" size="sm">
+                      Explore Hackathons
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
+          </Card>
+
+          {/* 4. My Teams */}
+          <TeamManagementSection
+            studentId={profile.id}
+            eligibleHackathons={hackathons}
+          />
+
+          {/* 5. Saved Hackathons (Compact Grid Layout) */}
+          <section id="saved" className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bookmark className="w-4 h-4 text-[#DB2777]" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-primary">
+                  Saved Hackathons
+                </h2>
+              </div>
+              <span className="text-xs text-secondary-text tabular-nums">
+                {savedHackathonsList.length} saved
+              </span>
+            </div>
+
+            {isSavedLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-24 rounded-xl border border-border bg-surface animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : isSavedError ? (
+              <div className="rounded-xl border border-border bg-surface p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
+                <span>Unable to load saved hackathons.</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => refetchSaved()}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+              </div>
+            ) : savedHackathonsList.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {savedHackathonsList.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4 hover:border-[#EC4899]/50 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-semibold text-primary truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-secondary-text">
+                        Due {formatShortDate(item.registrationDeadline)} · {item.mode}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-border/60">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPendingFor(item.id)}
+                        onClick={() => toggleSave(item.id, true)}
+                      >
+                        Remove
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSelectedHackathon(item)}
+                      >
+                        View Details
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-surface/60 px-4 py-6 text-xs text-secondary-text text-center">
+                Bookmark competitions while browsing to keep track of deadlines here.
+              </p>
+            )}
+          </section>
+
+          {/* 6. Discover Hackathons */}
+          <section id="discover" className="space-y-4">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-primary tracking-tight">
@@ -297,7 +589,7 @@ export function StudentDashboard() {
             </div>
 
             {/* Quick Search */}
-            <form onSubmit={handleQuickSearchSubmit} className="flex items-center gap-2 rounded-xl border border-border bg-surface p-1.5 shadow-sm">
+            <form onSubmit={handleQuickSearchSubmit} className="flex items-center gap-2 rounded-xl border border-border bg-surface p-1.5 shadow-2xs">
               <div className="relative flex-1">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"
@@ -323,7 +615,7 @@ export function StudentDashboard() {
                 <Link
                   key={category}
                   to={`/hackathons?category=${encodeURIComponent(category)}`}
-                  className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text hover:border-violet-300 hover:bg-violet-50/70 hover:text-violet-700 transition-all duration-150"
+                  className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text hover:border-[#7C3AED]/40 hover:bg-[#EDE9FE]/50 hover:text-[#6D28D9] transition-all duration-150"
                 >
                   {category}
                 </Link>
@@ -395,217 +687,6 @@ export function StudentDashboard() {
               </Card>
             )}
           </section>
-
-          {/* 5. Team Management */}
-          <TeamManagementSection
-            studentId={profile.id}
-            eligibleHackathons={hackathons}
-          />
-
-          {/* 6. My Registrations */}
-          <Card id="participation" padding="none" className="overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-indigo-600" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-primary">
-                  My Registrations
-                </h2>
-              </div>
-              <span className="text-xs text-secondary-text tabular-nums">
-                {registrations.length} {registrations.length === 1 ? "entry" : "entries"}
-              </span>
-            </div>
-
-            {isRegistrationsLoading ? (
-              <div className="p-5 space-y-2.5">
-                {[0, 1].map((idx) => (
-                  <div
-                    key={idx}
-                    className="h-10 rounded-md bg-background/70 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : isRegistrationsError ? (
-              <div className="p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
-                <span>
-                  {registrationsError instanceof Error
-                    ? registrationsError.message
-                    : "Unable to load your registrations."}
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => refetchRegistrations()}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Retry
-                </Button>
-              </div>
-            ) : registrations.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-border bg-background/60 text-secondary-text">
-                      <th className="py-2.5 px-5 font-medium">Competition</th>
-                      <th className="py-2.5 px-3 font-medium">Status</th>
-                      <th className="py-2.5 px-3 font-medium">Team</th>
-                      <th className="py-2.5 px-3 font-medium">Deadline</th>
-                      <th className="py-2.5 px-3 font-medium">Registered</th>
-                      <th className="py-2.5 px-5 font-medium text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {registrations.map((entry) => {
-                      const matchedHackathon = hackathonsById.get(entry.hackathonId);
-                      return (
-                        <tr key={entry.id} className="hover:bg-background/60 transition-colors">
-                          <td className="py-3 px-5 font-medium text-primary">
-                            {entry.hackathon?.title ?? "Competition"}
-                          </td>
-                          <td className="py-3 px-3">
-                            <Badge
-                              variant={
-                                entry.registrationStatus === "registered"
-                                  ? "success"
-                                  : entry.registrationStatus === "cancelled"
-                                  ? "danger"
-                                  : entry.registrationStatus === "completed"
-                                  ? "primary"
-                                  : "warning"
-                              }
-                            >
-                              {entry.registrationStatus}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-3 text-secondary-text">
-                            {entry.teamName ?? "Solo"}
-                          </td>
-                          <td className="py-3 px-3 text-secondary-text tabular-nums">
-                            {entry.hackathon?.registrationDeadline
-                              ? formatShortDate(entry.hackathon.registrationDeadline)
-                              : "—"}
-                          </td>
-                          <td className="py-3 px-3 text-secondary-text tabular-nums">
-                            {formatShortDate(entry.registeredAt)}
-                          </td>
-                          <td className="py-3 px-5 text-right">
-                            {matchedHackathon ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => setSelectedHackathon(matchedHackathon)}
-                              >
-                                Manage
-                              </Button>
-                            ) : (
-                              <span className="text-secondary-text">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-md border border-dashed border-border bg-background/60 px-4 py-5">
-                  <p className="text-sm text-secondary-text">
-                    You have not registered for any hackathons yet.
-                  </p>
-                  <Link to="/hackathons" className="shrink-0">
-                    <Button type="button" variant="secondary" size="sm">
-                      Explore Hackathons
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            )}
-          </Card>
-
-          {/* 7. Saved Hackathons */}
-          <Card id="saved" padding="none" className="overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Bookmark className="w-4 h-4 text-amber-600" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-primary">
-                  Saved Hackathons
-                </h2>
-              </div>
-              <span className="text-xs text-secondary-text tabular-nums">
-                {savedHackathonsList.length} saved
-              </span>
-            </div>
-
-            {isSavedLoading ? (
-              <div className="p-5 space-y-2.5">
-                {[0, 1].map((idx) => (
-                  <div
-                    key={idx}
-                    className="h-12 rounded-md bg-background/70 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : isSavedError ? (
-              <div className="p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
-                <span>Unable to load saved hackathons.</span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => refetchSaved()}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Retry
-                </Button>
-              </div>
-            ) : savedHackathonsList.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {savedHackathonsList.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-medium text-primary truncate">
-                        {item.title}
-                      </p>
-                      <p className="text-xs text-secondary-text">
-                        Due {formatShortDate(item.registrationDeadline)} · {item.mode}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setSelectedHackathon(item)}
-                      >
-                        View
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isPendingFor(item.id)}
-                        onClick={() => toggleSave(item.id, true)}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="p-5">
-                <p className="rounded-md border border-dashed border-border bg-background/60 px-4 py-5 text-xs text-secondary-text text-center">
-                  Bookmark competitions while browsing to keep track of deadlines here.
-                </p>
-              </div>
-            )}
-          </Card>
         </div>
 
         {/* Secondary Column: 6. Recent Notifications + Student Profile */}

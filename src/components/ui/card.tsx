@@ -37,10 +37,10 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         className={cn(
           "rounded-xl border transition-all duration-150",
           tone === "primary"
-            ? "bg-surface shadow-sm"
-            : "bg-background/70",
+            ? "bg-surface shadow-2xs"
+            : "bg-muted/50",
           bordered ? "border-border" : "border-transparent",
-          interactive && "hover:border-primary/20 hover:shadow-md",
+          interactive && "hover:border-primary/35 hover:shadow-md",
           paddings[padding],
           className,
         )}

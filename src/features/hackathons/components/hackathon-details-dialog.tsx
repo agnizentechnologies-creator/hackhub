@@ -150,25 +150,58 @@ export function HackathonDetailsDialog({
       open={Boolean(hackathon)}
       onClose={handleClose}
       labelledBy="hackathon-detail-title"
-      maxWidthClassName="max-w-xl"
+      maxWidthClassName="max-w-3xl"
     >
       <div className="divide-y divide-border">
-        {/* Header: Badges, Title & Organizer */}
-        <div className="p-5 sm:p-6 pr-12 space-y-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {department && <Badge variant="primary">{department.name}</Badge>}
-            <Badge variant={DISCOVERY_BADGE_VARIANT[discovery.state]}>
-              {hackathon.status === "Draft" ? "Draft" : discovery.label}
-            </Badge>
-            {studentEligibility && (
-              <Badge variant={discovery.isEligible ? "success" : "danger"}>
-                {discovery.isEligible ? "Eligible" : "Not eligible"}
-              </Badge>
+        {/* 1. Event Header */}
+        <div className="bg-[#0B0F19] text-[#F8FAFC] p-5 sm:px-7 sm:py-6 pr-14 space-y-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {department && (
+              <span className="inline-flex items-center rounded-full bg-[#EC4899] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                {department.name}
+              </span>
             )}
-            {category && <Badge variant="violet">{category}</Badge>}
+            {category && (
+              <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                {category}
+              </span>
+            )}
             {showCompetitionType && (
-              <Badge variant="default">{competitionType}</Badge>
+              <span className="inline-flex items-center rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[#CBD5E1]">
+                {competitionType}
+              </span>
             )}
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <h2
+              id="hackathon-detail-title"
+              className="text-xl sm:text-2xl font-bold text-white leading-snug tracking-tight break-words"
+            >
+              {title}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#CBD5E1] break-words">
+              Organized by <span className="font-semibold text-[#F8FAFC]">{organizer}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={DISCOVERY_BADGE_VARIANT[discovery.state]}>
+                {hackathon.status === "Draft" ? "Draft" : discovery.label}
+              </Badge>
+              {studentEligibility && (
+                <Badge variant={discovery.isEligible ? "success" : "danger"}>
+                  {discovery.isEligible ? "Eligible" : "Not eligible"}
+                </Badge>
+              )}
+              {registration && (
+                <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
+                  {registration.registrationStatus}
+                </Badge>
+              )}
+            </div>
+
             {onToggleSave && (
               <button
                 type="button"
@@ -177,10 +210,10 @@ export function HackathonDetailsDialog({
                 aria-label={isSaved ? "Remove bookmark" : "Save hackathon"}
                 aria-pressed={isSaved}
                 className={cn(
-                  "ml-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
+                  "inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
                   isSaved
-                    ? "border-accent/30 bg-accent/10 text-accent"
-                    : "border-border bg-surface text-secondary-text hover:text-primary hover:bg-muted",
+                    ? "border-[#EC4899] bg-[#EC4899] text-white"
+                    : "border-white/20 bg-white/10 text-white hover:bg-white/20",
                 )}
               >
                 <Bookmark
@@ -191,26 +224,20 @@ export function HackathonDetailsDialog({
               </button>
             )}
           </div>
-          <div className="min-w-0">
-            <h2
-              id="hackathon-detail-title"
-              className="text-lg sm:text-xl font-semibold text-primary leading-snug break-words"
-            >
-              {title}
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm text-secondary-text break-words">
-              Organized by <span className="font-medium text-primary">{organizer}</span>
-            </p>
-          </div>
         </div>
 
-        {/* Overview & Description */}
-        <div className="p-5 sm:p-6 space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary-text">
-            Overview
-          </h3>
+        {/* 2. Hackathon Overview */}
+        <section className="p-5 sm:px-7 sm:py-6 space-y-2.5 bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#BE185D]">
+              Overview
+            </h3>
+            <span className="text-xs text-secondary-text">
+              Organizer: <span className="font-medium text-primary">{organizer}</span>
+            </span>
+          </div>
           {shortDesc && (
-            <p className="text-sm font-medium text-primary leading-relaxed break-words">
+            <p className="text-sm sm:text-[15px] font-medium text-primary leading-relaxed break-words">
               {shortDesc}
             </p>
           )}
@@ -223,17 +250,20 @@ export function HackathonDetailsDialog({
               No detailed description provided.
             </p>
           ) : null}
-        </div>
+        </section>
 
-        {/* Schedule, Eligibility & Logistics */}
-        <div className="p-5 sm:p-6 bg-background/60">
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="space-y-1 min-w-0">
+        {/* 3. Event Information Grid */}
+        <section className="p-5 sm:px-7 sm:py-6 bg-background/60 space-y-4">
+          <h3 className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
+            Event Information
+          </h3>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-xs border-t border-border pt-4">
+            <div className="space-y-1 min-w-0 pb-3 border-b border-border/60">
               <dt className="text-secondary-text flex items-center gap-1.5 font-medium">
                 <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-                Registration Window
+                Registration Deadline
               </dt>
-              <dd className="text-primary font-medium break-words">
+              <dd className="text-sm text-primary font-semibold break-words">
                 {formatDateRange(
                   hackathon.registrationStart,
                   hackathon.registrationDeadline,
@@ -241,12 +271,12 @@ export function HackathonDetailsDialog({
               </dd>
             </div>
 
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1 min-w-0 pb-3 border-b border-border/60">
               <dt className="text-secondary-text flex items-center gap-1.5 font-medium">
                 <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" aria-hidden="true" />
                 Event Dates
               </dt>
-              <dd className="text-primary font-medium break-words">
+              <dd className="text-sm text-primary font-semibold break-words">
                 {formatDateRange(
                   hackathon.eventStartDate,
                   hackathon.eventEndDate,
@@ -254,32 +284,32 @@ export function HackathonDetailsDialog({
               </dd>
             </div>
 
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1 min-w-0 pb-3 border-b border-border/60">
               <dt className="text-secondary-text flex items-center gap-1.5 font-medium">
                 <GraduationCap className="w-3.5 h-3.5 text-violet-600 shrink-0" aria-hidden="true" />
                 Eligibility
               </dt>
-              <dd className="text-primary font-medium break-words">
+              <dd className="text-sm text-primary font-semibold break-words">
                 {eligibilityLabel}
               </dd>
             </div>
 
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1 min-w-0 pb-3 border-b border-border/60">
               <dt className="text-secondary-text flex items-center gap-1.5 font-medium">
                 <Users className="w-3.5 h-3.5 text-indigo-600 shrink-0" aria-hidden="true" />
-                Team Format
+                Team Size
               </dt>
-              <dd className="text-primary font-medium break-words">
+              <dd className="text-sm text-primary font-semibold break-words">
                 {teamSummary}
               </dd>
             </div>
 
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1 min-w-0 pb-3 sm:pb-0 border-b sm:border-b-0 border-border/60">
               <dt className="text-secondary-text flex items-center gap-1.5 font-medium">
                 <Globe className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-                Mode
+                Event Mode
               </dt>
-              <dd className="text-primary font-medium">
+              <dd className="text-sm text-primary font-semibold">
                 {hackathon.mode || "Offline"}
               </dd>
             </div>
@@ -289,143 +319,153 @@ export function HackathonDetailsDialog({
                 <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0" aria-hidden="true" />
                 Location
               </dt>
-              <dd className="text-primary font-medium break-words">
+              <dd className="text-sm text-primary font-semibold break-words">
                 {locationSummary}
               </dd>
             </div>
           </dl>
-        </div>
 
-        {/* Prize Details (when provided) */}
-        {(prizePool || prizeDetails) && (
-          <div className="p-5 sm:p-6 space-y-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary-text flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-              Prize Details
-            </h3>
-            {prizePool && (
-              <p className="text-sm font-semibold text-primary break-words">
-                {prizePool}
-              </p>
-            )}
-            {prizeDetails && (
-              <p className="text-xs text-secondary-text leading-relaxed whitespace-pre-line break-words">
-                {prizeDetails}
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Registration & External Links */}
-        <div className="p-5 sm:p-6 space-y-3.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary-text">
-            Registration &amp; External Links
-          </h3>
-
-          {registration ? (
-            <div className="rounded-lg border border-border bg-background/60 p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium text-primary">
-                    Your Registration:
-                  </span>
-                  <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
-                    {registration.registrationStatus}
-                  </Badge>
-                </div>
-                <span className="text-[11px] text-secondary-text">
-                  Recorded {formatShortDate(registration.registeredAt)}
-                </span>
-              </div>
-
-              {registration.teamName && (
-                <p className="text-xs text-secondary-text">
-                  Team: <span className="font-medium text-primary">{registration.teamName}</span>
+          {(prizePool || prizeDetails) && (
+            <div className="pt-3 border-t border-border space-y-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-secondary-text flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                Prize Pool &amp; Rewards
+              </h4>
+              {prizePool && (
+                <p className="text-sm font-semibold text-primary break-words">
+                  {prizePool}
                 </p>
               )}
+              {prizeDetails && (
+                <p className="text-xs text-secondary-text leading-relaxed whitespace-pre-line break-words">
+                  {prizeDetails}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
 
-              {registration.registrationStatus === "cancelled" ? (
+        {/* 4. Dedicated Registration Section */}
+        <section className="p-5 sm:px-7 sm:py-6 space-y-3 bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
+              Registration
+            </h3>
+            {registration && (
+              <span className="text-xs text-secondary-text tabular-nums">
+                Recorded {formatShortDate(registration.registeredAt)}
+              </span>
+            )}
+          </div>
+
+          {registration ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-primary">
+                      Registration Status
+                    </span>
+                    <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
+                      {registration.registrationStatus}
+                    </Badge>
+                  </div>
+                  {registration.teamName && (
+                    <p className="text-xs text-secondary-text">
+                      Team: <span className="font-medium text-primary">{registration.teamName}</span>
+                    </p>
+                  )}
+                  {registration.registrationStatus === "waitlisted" && (
+                    <p className="text-xs text-secondary-text">
+                      You are currently on the waitlist for this competition.
+                    </p>
+                  )}
+                </div>
+
+                {registration.registrationStatus !== "cancelled" &&
+                  (registration.registrationStatus === "registered" ||
+                    registration.registrationStatus === "pending" ||
+                    registration.registrationStatus === "waitlisted") &&
+                  onCancelRegistration &&
+                  !confirmCancel && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isRegistrationPending}
+                      onClick={() => setConfirmCancel(true)}
+                    >
+                      Cancel Registration
+                    </Button>
+                  )}
+              </div>
+
+              {registration.registrationStatus === "cancelled" && (
                 <p className="text-xs text-danger">
                   This registration was cancelled. Cancelled registrations cannot be reactivated by students.
                 </p>
-              ) : (
-                (registration.registrationStatus === "registered" ||
-                  registration.registrationStatus === "pending" ||
-                  registration.registrationStatus === "waitlisted") &&
-                onCancelRegistration && (
-                  <div className="pt-1">
-                    {!confirmCancel ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={isRegistrationPending}
-                        onClick={() => setConfirmCancel(true)}
-                      >
-                        Cancel Registration
-                      </Button>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2 rounded-md border border-danger/30 bg-danger/5 p-2.5">
-                        <span className="text-xs text-danger font-medium mr-auto">
-                          Confirm cancellation? This cannot be undone.
-                        </span>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={isRegistrationPending}
-                          onClick={() => setConfirmCancel(false)}
-                        >
-                          Keep
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          isLoading={isRegistrationPending}
-                          onClick={async () => {
-                            await onCancelRegistration(registration.id);
-                            setConfirmCancel(false);
-                          }}
-                        >
-                          Confirm Cancel
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )
+              )}
+
+              {confirmCancel && onCancelRegistration && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/5 p-3">
+                  <span className="text-xs text-danger font-medium mr-auto">
+                    Confirm cancellation? This cannot be undone.
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={isRegistrationPending}
+                    onClick={() => setConfirmCancel(false)}
+                  >
+                    Keep
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    isLoading={isRegistrationPending}
+                    onClick={async () => {
+                      await onCancelRegistration(registration.id);
+                      setConfirmCancel(false);
+                    }}
+                  >
+                    Confirm Cancel
+                  </Button>
+                </div>
               )}
             </div>
           ) : !isAdminPreview && onRegisterInternal ? (
             discovery.isRegistrationOpen ? (
-              <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                 {hackathon.teamParticipation === "Team" && (
-                  <Input
-                    label="Team name (optional)"
-                    placeholder="e.g. BioPulse Innovators"
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                  />
+                  <div className="flex-1 min-w-0">
+                    <Input
+                      label="Team name (optional)"
+                      placeholder="e.g. BioPulse Innovators"
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                    />
+                  </div>
                 )}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    isLoading={isRegistrationPending}
-                    onClick={() =>
-                      onRegisterInternal({
-                        hackathonId: hackathon.id,
-                        teamName: teamName.trim() || undefined,
-                      })
-                    }
-                  >
-                    Register on HackHub
-                  </Button>
-                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  className="w-full sm:w-auto shrink-0"
+                  isLoading={isRegistrationPending}
+                  onClick={() =>
+                    onRegisterInternal({
+                      hackathonId: hackathon.id,
+                      teamName: teamName.trim() || undefined,
+                    })
+                  }
+                >
+                  Register on HackHub
+                </Button>
               </div>
             ) : !discovery.isEligible && studentEligibility ? (
-              <p className="text-xs text-danger leading-relaxed">
+              <p className="text-xs text-danger leading-relaxed rounded-lg border border-danger/20 bg-danger/5 px-3.5 py-2.5">
                 You are not eligible to register for this competition based on your department or academic year/semester.
               </p>
             ) : discovery.isUpcoming ? (
@@ -441,19 +481,37 @@ export function HackathonDetailsDialog({
                 Registration is closed for this competition.
               </p>
             )
-          ) : null}
+          ) : (
+            <p className="text-xs text-secondary-text">
+              {isAdminPreview
+                ? "Admin preview mode — student registration controls are disabled."
+                : "Sign in as an eligible student to register."}
+            </p>
+          )}
+        </section>
 
-          {(safeEventUrl || (safeRegistrationUrl && discovery.isRegistrationOpen)) && (
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        {/* 5. Dedicated External Links Section */}
+        {(safeEventUrl || (safeRegistrationUrl && discovery.isRegistrationOpen)) && (
+          <section className="p-5 sm:px-7 sm:py-5 space-y-3 bg-surface">
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
+              External Links
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {safeEventUrl && (
                 <a
                   href={safeEventUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={getButtonClassName({ variant: "secondary", size: "sm" })}
+                  className={cn(
+                    getButtonClassName({ variant: "secondary", size: "md" }),
+                    "justify-between w-full",
+                  )}
                 >
-                  <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  Visit Event Website
+                  <span className="inline-flex items-center gap-2">
+                    <Globe className="w-4 h-4 shrink-0 text-[#7C3AED]" aria-hidden="true" />
+                    Official Event Page
+                  </span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0 text-secondary-text" aria-hidden="true" />
                 </a>
               )}
               {safeRegistrationUrl && discovery.isRegistrationOpen && (
@@ -461,22 +519,28 @@ export function HackathonDetailsDialog({
                   href={safeRegistrationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={getButtonClassName({
-                    variant: onRegisterInternal && !registration ? "outline" : "primary",
-                    size: "sm",
-                  })}
+                  className={cn(
+                    getButtonClassName({
+                      variant: onRegisterInternal && !registration ? "outline" : "primary",
+                      size: "md",
+                    }),
+                    "justify-between w-full",
+                  )}
                 >
+                  <span className="inline-flex items-center gap-2">
+                    <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    External Registration
+                  </span>
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  External Registration
                 </a>
               )}
             </div>
-          )}
-        </div>
+          </section>
+        )}
 
         {/* Footer Actions */}
-        <div className="p-4 sm:px-6 bg-background/60 flex flex-wrap items-center justify-end gap-2.5">
-          <Button type="button" variant="secondary" size="sm" onClick={handleClose}>
+        <div className="p-4 sm:px-7 bg-background/60 flex items-center justify-end gap-2.5">
+          <Button type="button" variant="secondary" size="sm" onClick={handleClose} className="min-h-[38px] px-5">
             Close
           </Button>
         </div>

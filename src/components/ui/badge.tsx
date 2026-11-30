@@ -12,12 +12,12 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
   ({ className, variant = "default", children, ...props }, ref) => {
     const variants: Record<ColorVariant, string> = {
-      default: "border-border bg-muted/80 text-secondary-text",
-      primary: "border-indigo-200/80 bg-indigo-50 text-indigo-700",
-      violet: "border-violet-200/80 bg-violet-50 text-violet-700",
-      success: "border-emerald-200/80 bg-emerald-50 text-emerald-700",
-      warning: "border-amber-200/80 bg-amber-50 text-amber-700",
-      danger: "border-rose-200/80 bg-rose-50 text-rose-700",
+      default: "border-border bg-muted text-secondary-text",
+      primary: "border-[#EC4899]/40 bg-[#FCE7F3] text-[#9D174D]",
+      violet: "border-[#7C3AED] bg-[#7C3AED] text-white",
+      success: "border-emerald-300/80 bg-emerald-50 text-emerald-800",
+      warning: "border-amber-300/80 bg-amber-50 text-amber-800",
+      danger: "border-rose-300/80 bg-rose-50 text-rose-800",
     };
 
     return (

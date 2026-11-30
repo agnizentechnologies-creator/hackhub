@@ -64,7 +64,7 @@ export function AdminSidebar({
               "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
               isCollapsed && "justify-center px-2",
               active
-                ? "bg-accent/10 text-accent font-semibold"
+                ? "bg-[#FCE7F3] text-[#9D174D] font-semibold"
                 : "text-secondary-text hover:bg-muted hover:text-primary",
             )}
           >
@@ -87,7 +87,7 @@ export function AdminSidebar({
           isCollapsed && "justify-center",
         )}
       >
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-[11px] font-semibold text-accent">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#DB2777] to-[#7C3AED] text-[11px] font-bold text-white">
           {initials}
         </span>
         {!isCollapsed && (

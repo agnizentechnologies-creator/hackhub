@@ -79,7 +79,7 @@ export function ModalShell({
       aria-modal="true"
       aria-labelledby={labelledBy}
       aria-label={!labelledBy ? ariaLabel : undefined}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-[2px]"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -88,7 +88,7 @@ export function ModalShell({
         ref={panelRef}
         tabIndex={-1}
         className={cn(
-          "relative w-full max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-surface shadow-md focus:outline-none",
+          "relative w-full max-h-[94dvh] sm:max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border bg-surface shadow-xl focus:outline-none",
           maxWidthClassName,
         )}
       >
@@ -96,7 +96,7 @@ export function ModalShell({
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute right-3.5 top-3.5 rounded-md p-1.5 text-secondary-text hover:bg-muted hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="absolute right-3.5 top-3.5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface/90 text-secondary-text shadow-xs border border-border/60 hover:bg-muted hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
