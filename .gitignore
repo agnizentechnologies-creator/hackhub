@@ -10,7 +10,17 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+build
+
+# Environment & Secret files
+.env
+.env.*
 *.local
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
 
 # Editor directories and files
 .vscode/*

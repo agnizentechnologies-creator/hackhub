@@ -240,33 +240,36 @@ export function HackathonsList() {
   const studentSignedInWithProfile = isAuthenticated && isProfileComplete && Boolean(profile);
 
   return (
-    <section className="space-y-6 pb-12">
-      {/* 1. Page Header */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-5 pt-1">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-bold text-primary tracking-tight leading-tight">
+    <section className="space-y-5 pb-10">
+      {/* 1. Compact Page Header */}
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-primary tracking-tight leading-tight">
               Explore Hackathons
             </h1>
             {studentSignedInWithProfile && profile && (
               <Badge variant="primary">{profile.department}</Badge>
             )}
           </div>
-          <p className="text-sm text-secondary-text max-w-2xl leading-relaxed">
-            Discover hackathons, coding challenges, ideathons, and competitions tailored to your campus eligibility.
+          <p className="text-xs sm:text-sm text-secondary-text max-w-2xl leading-relaxed">
+            Discover hackathons, coding challenges, and competitions tailored to your campus eligibility.
           </p>
         </div>
 
         {studentSignedInWithProfile && profile && (
-          <p className="text-xs font-medium text-secondary-text shrink-0">
-            Eligible for {profile.academicYear} · {profile.semester}
-          </p>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text shrink-0 self-start sm:self-auto">
+            <span>Eligible:</span>
+            <span className="text-primary font-semibold">
+              {profile.academicYear} · {profile.semester}
+            </span>
+          </div>
         )}
       </header>
 
-      {/* 2. Compact Search, Quick Filters & Category Bar */}
-      <div className="space-y-3">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center rounded-xl border border-border bg-surface p-2 shadow-2xs">
+      {/* 2. Compact Search, Quick Controls & Category Strip */}
+      <div className="space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center rounded-xl border border-border bg-surface p-1.5">
           <div className="relative flex-1 min-w-0">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"
@@ -278,7 +281,7 @@ export function HackathonsList() {
               onChange={(event) => updateUrlParam("q", event.target.value)}
               placeholder="Search hackathons, organizers, or keywords..."
               aria-label="Search competitions, organizers, or keywords"
-              className="flex h-10 w-full rounded-lg bg-transparent pl-9 pr-8 py-2 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
+              className="flex h-9 w-full rounded-lg bg-transparent pl-9 pr-8 py-1.5 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
             />
             {filters.search && (
               <button
@@ -292,7 +295,7 @@ export function HackathonsList() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0 sm:border-l sm:border-border sm:pl-2">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 sm:border-l sm:border-border sm:pl-2">
             <Button
               type="button"
               variant="secondary"
@@ -346,23 +349,23 @@ export function HackathonsList() {
           </div>
         </div>
 
-        {/* Horizontal Category Pill Shortcuts */}
+        {/* Compact Horizontal Category Strip */}
         <div
           role="navigation"
           aria-label="Competition category shortcuts"
-          className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0"
         >
           <button
             type="button"
             onClick={() => updateUrlParam("category", "all")}
             className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer",
+              "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
               filters.category === "all"
-                ? "border-[#DB2777] bg-[#DB2777] text-white shadow-2xs"
+                ? "border-[#DB2777] bg-[#DB2777] text-white"
                 : "border-border bg-surface text-secondary-text hover:border-primary/25 hover:text-primary",
             )}
           >
-            All Categories
+            All
           </button>
           {categories.map((category) => {
             const isSelected = filters.category === category;
@@ -375,9 +378,9 @@ export function HackathonsList() {
                 }
                 aria-pressed={isSelected}
                 className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer",
+                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                   isSelected
-                    ? "border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs"
+                    ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                     : "border-border bg-surface text-secondary-text hover:border-[#7C3AED]/40 hover:bg-[#EDE9FE]/50 hover:text-[#6D28D9]",
                 )}
               >
@@ -511,13 +514,13 @@ export function HackathonsList() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-border bg-surface px-6 py-10 shadow-sm text-center">
+            <div className="rounded-xl border border-dashed border-border bg-surface/80 px-5 py-7 text-center">
               <div
                 className={cn(
-                  "mx-auto flex h-11 w-11 items-center justify-center rounded-xl border",
+                  "mx-auto flex h-10 w-10 items-center justify-center rounded-xl border",
                   hasAnyActiveFilter
-                    ? "border-amber-200/80 bg-amber-50 text-amber-600"
-                    : "border-indigo-200/80 bg-indigo-50 text-indigo-600",
+                    ? "border-amber-200 bg-amber-50 text-amber-600"
+                    : "border-[#EC4899]/30 bg-[#FCE7F3] text-[#DB2777]",
                 )}
               >
                 <Compass className="w-5 h-5" aria-hidden="true" />
@@ -531,23 +534,25 @@ export function HackathonsList() {
                   <p className="mx-auto mt-1 max-w-sm text-xs text-secondary-text leading-relaxed">
                     Competitions are scoped by academic department, year, and semester eligibility.
                   </p>
-                  <div className="mt-4">
+                  <div className="mt-3.5">
                     <Link to={isAuthenticated ? "/dashboard" : "/login"}>
-                      <Button type="button" variant="secondary" size="sm">
+                      <Button type="button" variant="primary" size="sm">
                         {isAuthenticated ? "Complete Student Profile" : "Student Sign In"}
                       </Button>
                     </Link>
                   </div>
                 </>
-              ) : hasAnyActiveFilter ? (
+              ) : hasAnyActiveFilter || savedOnly ? (
                 <>
                   <h2 className="mt-3 text-sm font-semibold text-primary">
                     No competitions found
                   </h2>
                   <p className="mx-auto mt-1 max-w-sm text-xs text-secondary-text leading-relaxed">
-                    Try changing your filters or check back later for new opportunities.
+                    {savedOnly
+                      ? "No saved competitions match your current search or filter criteria."
+                      : "Try adjusting your search or filters to discover more events."}
                   </p>
-                  <div className="mt-4">
+                  <div className="mt-3.5">
                     <Button
                       type="button"
                       variant="secondary"
@@ -561,10 +566,10 @@ export function HackathonsList() {
               ) : (
                 <>
                   <h2 className="mt-3 text-sm font-semibold text-primary">
-                    No hackathons available for your department yet.
+                    No hackathons available yet
                   </h2>
                   <p className="mx-auto mt-1 max-w-sm text-xs text-secondary-text leading-relaxed">
-                    New competitions published by your department will appear here.
+                    New competitions published for your department will appear here.
                   </p>
                 </>
               )}

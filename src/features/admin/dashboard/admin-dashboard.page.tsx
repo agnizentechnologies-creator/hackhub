@@ -86,7 +86,7 @@ export function AdminDashboardPage() {
     .slice(0, 5);
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <PageHeader
         title="Admin Overview"
         description={`Manage campus hackathons, student participation, and competition activities for ${adminDepartment?.name ?? "your department"}.`}
@@ -95,7 +95,7 @@ export function AdminDashboardPage() {
             <Badge variant="primary">{adminDepartment.name}</Badge>
           ) : undefined
         }
-        className="mb-0"
+        className="mb-0 pb-3 border-b border-border"
       />
 
       {/* Compact Summary Metrics */}
@@ -118,19 +118,19 @@ export function AdminDashboardPage() {
       <AdminQuickActions />
 
       {/* Recent Activity & Upcoming Deadlines */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card padding="none" className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-background/50 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-violet-600" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-primary">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Recent Activity
               </h2>
             </div>
-            <span className="text-xs text-secondary-text">Department log</span>
+            <span className="text-[11px] font-medium text-secondary-text">Department log</span>
           </div>
           <EmptyState
-            className="py-8"
+            className="py-6"
             icon={Activity}
             tone="violet"
             title="No recent activity"
@@ -139,10 +139,10 @@ export function AdminDashboardPage() {
         </Card>
 
         <Card padding="none" className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-background/50 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-primary">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Upcoming Deadlines
               </h2>
             </div>
@@ -156,7 +156,7 @@ export function AdminDashboardPage() {
 
           {upcomingDeadlines.length === 0 ? (
             <EmptyState
-              className="py-8"
+              className="py-6"
               icon={Clock}
               tone="amber"
               title="No upcoming registration deadlines"
@@ -167,7 +167,7 @@ export function AdminDashboardPage() {
               {upcomingDeadlines.map((hackathon) => (
                 <li
                   key={hackathon.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-background/50"
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-background/50"
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-primary truncate">

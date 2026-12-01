@@ -143,40 +143,40 @@ export function HackathonCard({
           </div>
         </div>
 
-        {/* Middle: Description + Clean Scannable Metadata */}
+        {/* Middle: Concise Description + Structured Key Facts */}
         {(hackathon.shortDescription || hackathon.description) && (
           <p className="text-[13px] text-secondary-text leading-relaxed line-clamp-2">
             {hackathon.shortDescription || hackathon.description}
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-secondary-text">
-          <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-0.5">
+          <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
+            <Users className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" aria-hidden="true" />
+            <span className="truncate">{hackathon.teamSizeLabel}</span>
+          </div>
+          <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
+            <GraduationCap className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" aria-hidden="true" />
+            <span className="truncate">{eligibilitySummary}</span>
+          </div>
+          <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
+            <MapPin className="w-3.5 h-3.5 text-secondary-text/80 shrink-0" aria-hidden="true" />
+            <span className="truncate">{locationText}</span>
+          </div>
+          <div className="flex items-center gap-1.5 min-w-0 font-medium text-primary">
             <span
               className={
                 hackathon.mode === "Online"
-                  ? "h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  ? "h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
                   : hackathon.mode === "Hybrid"
-                  ? "h-1.5 w-1.5 rounded-full bg-violet-500"
-                  : "h-1.5 w-1.5 rounded-full bg-indigo-500"
+                  ? "h-1.5 w-1.5 rounded-full bg-violet-500 shrink-0"
+                  : "h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0"
               }
               aria-hidden="true"
             />
-            {hackathon.mode}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Users className="w-3.5 h-3.5 text-secondary-text/80 shrink-0" aria-hidden="true" />
-            {hackathon.teamSizeLabel}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 text-secondary-text/80 shrink-0" aria-hidden="true" />
-            {locationText}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <GraduationCap className="w-3.5 h-3.5 text-secondary-text/80 shrink-0" aria-hidden="true" />
-            {eligibilitySummary}
-          </span>
-        </div>
+            <span className="truncate">{hackathon.mode}</span>
+          </div>
+        </dl>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {department && (

@@ -35,46 +35,49 @@ export function HowItWorksSection() {
   const isReducedMotion = useReducedMotion();
 
   return (
-    <section id="how-it-works" className="py-20 sm:py-28 border-b border-border bg-[#F1F5F9]">
+    <section id="how-it-works" className="py-16 sm:py-24 border-b border-border bg-[#F1F5F9]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mb-14 space-y-3">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#7C3AED]">
-            Participant Journey
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-12">
+          <div className="max-w-2xl space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#7C3AED]">
+              Participant Journey
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-bold text-primary tracking-[-0.03em] leading-[1.05]">
+              FROM IDEA TO DEMO DAY IN FOUR STEPS.
+            </h2>
+          </div>
+          <p className="text-sm text-secondary-text max-w-sm leading-relaxed">
+            A structured workflow from discovering eligible challenges to submitting with your campus team.
           </p>
-          <h2 className="text-3xl sm:text-5xl font-bold text-primary tracking-[-0.03em] leading-[1.05]">
-            FROM IDEA TO DEMO DAY IN FOUR STEPS.
-          </h2>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-border">
           {STEPS.map((step, index) => (
-            <motion.div
+            <motion.li
               key={step.number}
               initial={isReducedMotion ? false : { opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.35, delay: index * 0.05 }}
-              className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-6"
+              className="relative pt-7 pb-6 sm:px-5 lg:first:pl-0 lg:last:pr-0 border-b sm:border-b-0 lg:border-r lg:last:border-r-0 border-border"
             >
-              <div>
-                <div className="flex items-center justify-between border-b border-border pb-4 mb-5">
-                  <span className="text-3xl font-bold tracking-tight text-primary tabular-nums">
-                    {step.number}
-                  </span>
-                  <span className="rounded-full bg-[#FCE7F3] border border-[#EC4899]/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#9D174D]">
-                    {step.label}
-                  </span>
-                </div>
-                <h3 className="text-lg font-bold text-primary tracking-tight mb-2">
-                  {step.title}
-                </h3>
-                <p className="text-sm text-secondary-text leading-relaxed">
-                  {step.description}
-                </p>
+              <div className="flex items-center gap-3 mb-4">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#FCE7F3] text-xs font-bold text-[#9D174D] tabular-nums">
+                  {step.number}
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#7C3AED]">
+                  {step.label}
+                </span>
               </div>
-            </motion.div>
+              <h3 className="text-lg font-bold text-primary tracking-tight mb-2">
+                {step.title}
+              </h3>
+              <p className="text-sm text-secondary-text leading-relaxed">
+                {step.description}
+              </p>
+            </motion.li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );
