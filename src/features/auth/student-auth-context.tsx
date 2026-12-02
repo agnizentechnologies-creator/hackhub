@@ -45,6 +45,7 @@ export function StudentAuthProvider({
   const [isProfileLoading, setIsProfileLoading] = React.useState(false);
   const [profileError, setProfileError] = React.useState<string | null>(null);
   const [isRecoverySession, setIsRecoverySession] = React.useState(false);
+  const loadedStudentIdRef = React.useRef<string | null>(null);
 
   const loadProfileForUser = React.useCallback(async (userId: string) => {
     setIsProfileLoading(true);
@@ -52,12 +53,14 @@ export function StudentAuthProvider({
     try {
       const loaded = await fetchStudentProfile(userId);
       setProfile(loaded);
+      loadedStudentIdRef.current = loaded ? userId : null;
       return loaded;
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Unable to load student profile.";
       setProfileError(message);
       setProfile(null);
+      loadedStudentIdRef.current = null;
       return null;
     } finally {
       setIsProfileLoading(false);
@@ -79,6 +82,7 @@ export function StudentAuthProvider({
           await loadProfileForUser(currentSession.user.id);
         } else {
           setProfile(null);
+          loadedStudentIdRef.current = null;
         }
       })
       .finally(() => {
@@ -99,15 +103,24 @@ export function StudentAuthProvider({
         setIsRecoverySession(false);
         setProfile(null);
         setProfileError(null);
+        loadedStudentIdRef.current = null;
         setIsLoading(false);
         return;
       }
 
       if (nextSession?.user) {
+        if (
+          (event === "TOKEN_REFRESHED" || event === "SIGNED_IN" || event === "INITIAL_SESSION") &&
+          loadedStudentIdRef.current === nextSession.user.id
+        ) {
+          setIsLoading(false);
+          return;
+        }
         void loadProfileForUser(nextSession.user.id);
       } else {
         setProfile(null);
         setProfileError(null);
+        loadedStudentIdRef.current = null;
       }
       setIsLoading(false);
     });
@@ -132,6 +145,7 @@ export function StudentAuthProvider({
       const saved = await saveStudentProfileRecord(user.id, input, mode);
       setProfile(saved);
       setProfileError(null);
+      loadedStudentIdRef.current = user.id;
       return saved;
     },
     [user, profile],
@@ -144,6 +158,7 @@ export function StudentAuthProvider({
     setProfile(null);
     setProfileError(null);
     setIsRecoverySession(false);
+    loadedStudentIdRef.current = null;
   }, []);
 
   const isAuthenticated = Boolean(session && user);

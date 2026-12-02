@@ -37,6 +37,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [loadedUserId, setLoadedUserId] = React.useState<string | null>(null);
   const [isFetchingAdmin, setIsFetchingAdmin] = React.useState(false);
   const [adminError, setAdminError] = React.useState<string | null>(null);
+  const verifiedUserIdRef = React.useRef<string | null>(null);
 
   const loadAdminForUser = React.useCallback(async (userId: string) => {
     setIsFetchingAdmin(true);
@@ -45,6 +46,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       const loaded = await fetchAdminProfile(userId);
       setAdminProfile(loaded);
       setLoadedUserId(userId);
+      verifiedUserIdRef.current = loaded ? userId : null;
       return loaded;
     } catch (err) {
       const message =
@@ -54,6 +56,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       setAdminError(message);
       setAdminProfile(null);
       setLoadedUserId(userId);
+      verifiedUserIdRef.current = null;
       return null;
     } finally {
       setIsFetchingAdmin(false);
@@ -77,6 +80,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
           setAdminProfile(null);
           setLoadedUserId(null);
           setAdminError(null);
+          verifiedUserIdRef.current = null;
         }
       })
       .finally(() => {
@@ -95,7 +99,17 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         setAdminProfile(null);
         setLoadedUserId(null);
         setAdminError(null);
+        verifiedUserIdRef.current = null;
         setIsFetchingAdmin(false);
+        setIsAuthLoading(false);
+        return;
+      }
+
+      // Avoid unmounting active admin forms during background token refreshes or tab-focus checks
+      if (
+        (event === "TOKEN_REFRESHED" || event === "SIGNED_IN" || event === "INITIAL_SESSION") &&
+        verifiedUserIdRef.current === nextSession.user.id
+      ) {
         setIsAuthLoading(false);
         return;
       }
@@ -122,6 +136,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     setAdminProfile(null);
     setLoadedUserId(null);
     setAdminError(null);
+    verifiedUserIdRef.current = null;
   }, []);
 
   const userId = user?.id ?? null;

@@ -44,9 +44,16 @@ export function validateSupabaseEnv(
 
 const envConfig = validateSupabaseEnv();
 
+const isAdminPortalContext =
+  typeof window !== "undefined" &&
+  (window.location.pathname === "/admin" ||
+    window.location.pathname.startsWith("/admin/") ||
+    window.location.pathname === "/admin.html");
+
 /**
  * Centralized, reusable Supabase client instance for HackHub Campus.
- * Configured with persistent auth sessions and automatic token refresh.
+ * Uses separate storage keys for Student vs. Admin portals so sessions in one
+ * tab never overwrite or refresh the other.
  */
 export const supabase: SupabaseClient = createClient(
   envConfig.url,
@@ -56,7 +63,9 @@ export const supabase: SupabaseClient = createClient(
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storageKey: "hackhub-campus-auth",
+      storageKey: isAdminPortalContext
+        ? "hackhub-campus-admin-auth"
+        : "hackhub-campus-auth",
     },
   },
 );
