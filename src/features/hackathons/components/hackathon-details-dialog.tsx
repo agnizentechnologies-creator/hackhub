@@ -83,6 +83,16 @@ export function HackathonDetailsDialog({
 }: HackathonDetailsDialogProps) {
   const [teamName, setTeamName] = React.useState("");
   const [confirmCancel, setConfirmCancel] = React.useState(false);
+  const [trackedHackathonId, setTrackedHackathonId] = React.useState<string | null>(
+    hackathon?.id ?? null,
+  );
+
+  const currentHackathonId = hackathon?.id ?? null;
+  if (currentHackathonId !== trackedHackathonId) {
+    setTrackedHackathonId(currentHackathonId);
+    setTeamName("");
+    setConfirmCancel(false);
+  }
 
   if (!hackathon) return null;
 
@@ -426,8 +436,12 @@ export function HackathonDetailsDialog({
                     size="sm"
                     isLoading={isRegistrationPending}
                     onClick={async () => {
-                      await onCancelRegistration(registration.id);
-                      setConfirmCancel(false);
+                      try {
+                        await onCancelRegistration(registration.id);
+                        setConfirmCancel(false);
+                      } catch {
+                        // Error toast is handled by mutation.
+                      }
                     }}
                   >
                     Confirm Cancel
@@ -454,12 +468,16 @@ export function HackathonDetailsDialog({
                   size="md"
                   className="w-full sm:w-auto shrink-0"
                   isLoading={isRegistrationPending}
-                  onClick={() =>
-                    onRegisterInternal({
-                      hackathonId: hackathon.id,
-                      teamName: teamName.trim() || undefined,
-                    })
-                  }
+                  onClick={async () => {
+                    try {
+                      await onRegisterInternal({
+                        hackathonId: hackathon.id,
+                        teamName: teamName.trim() || undefined,
+                      });
+                    } catch {
+                      // Error toast is handled by mutation.
+                    }
+                  }}
                 >
                   Register on HackHub
                 </Button>

@@ -4,16 +4,19 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Crown,
+  Download,
   RefreshCw,
   Search,
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useToast } from "@/components/shared/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
+import { downloadExcelWorkbook } from "@/lib/excel-export";
 import { formatShortDate } from "@/lib/utils";
 import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import {
@@ -21,6 +24,7 @@ import {
   type RegistrationStatus,
 } from "@/features/hackathons/types";
 import {
+  useAdminDepartmentHackathons,
   useAdminDepartmentRegistrations,
   useAdminRegistrationStatusMutation,
 } from "@/features/hackathons/use-admin-hackathons";
@@ -41,6 +45,8 @@ const REGISTRATION_STATUS_VARIANT: Record<RegistrationStatus, ColorVariant> = {
  */
 export function AdminParticipationPage() {
   const { isAdminAuthenticated, adminDepartment } = useAdminAuth();
+  const { toast } = useToast();
+  const { data: hackathons = [] } = useAdminDepartmentHackathons();
   const {
     data: registrations = [],
     isLoading: isRegsLoading,
@@ -62,11 +68,35 @@ export function AdminParticipationPage() {
     "registrations",
   );
   const [search, setSearch] = React.useState("");
+  const [hackathonFilter, setHackathonFilter] = React.useState<string>("all");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
+
+  const hackathonOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const h of hackathons) {
+      map.set(h.id, h.title);
+    }
+    for (const reg of registrations) {
+      if (reg.hackathon?.id && reg.hackathon.title && !map.has(reg.hackathon.id)) {
+        map.set(reg.hackathon.id, reg.hackathon.title);
+      }
+    }
+    for (const team of teams) {
+      if (team.hackathonId && team.hackathonTitle && !map.has(team.hackathonId)) {
+        map.set(team.hackathonId, team.hackathonTitle);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [hackathons, registrations, teams]);
 
   const filteredRegistrations = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return registrations.filter((reg) => {
+      if (hackathonFilter !== "all" && reg.hackathonId !== hackathonFilter) {
+        return false;
+      }
       if (statusFilter !== "all" && reg.registrationStatus !== statusFilter) {
         return false;
       }
@@ -80,22 +110,136 @@ export function AdminParticipationPage() {
         (reg.teamName?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [registrations, search, statusFilter]);
+  }, [registrations, search, hackathonFilter, statusFilter]);
 
   const filteredTeams = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter(
-      (team) =>
+    return teams.filter((team) => {
+      if (hackathonFilter !== "all" && team.hackathonId !== hackathonFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         team.name.toLowerCase().includes(q) ||
         team.hackathonTitle.toLowerCase().includes(q) ||
         team.members.some(
           (m) =>
             m.fullName.toLowerCase().includes(q) ||
             m.registerNumber.toLowerCase().includes(q),
-        ),
-    );
-  }, [teams, search]);
+        )
+      );
+    });
+  }, [teams, search, hackathonFilter]);
+
+  const canExportExcel = filteredRegistrations.length > 0 || filteredTeams.length > 0;
+
+  const handleDownloadExcel = () => {
+    if (!canExportExcel) return;
+
+    const registrationRows = filteredRegistrations.map((reg, index) => [
+      index + 1,
+      reg.student?.studentUid || "—",
+      reg.student?.fullName ?? "Student",
+      reg.student?.registerNumber ?? "—",
+      reg.student?.collegeEmail ?? "—",
+      reg.departmentSnapshot || reg.student?.department || adminDepartment?.name || "—",
+      `Year ${reg.academicYearSnapshot}`,
+      `Semester ${reg.semesterSnapshot}`,
+      reg.hackathon?.title ?? "Competition",
+      reg.hackathon?.mode ?? "—",
+      reg.teamName ?? "Solo",
+      reg.registrationStatus,
+      formatShortDate(reg.registeredAt),
+      formatShortDate(reg.updatedAt),
+    ]);
+
+    const teamMemberRows: Array<Array<string | number>> = [];
+    for (const team of filteredTeams) {
+      const acceptedCount = team.members.filter((m) => m.status === "accepted").length;
+      if (team.members.length === 0) {
+        teamMemberRows.push([
+          team.name,
+          team.hackathonTitle,
+          team.department,
+          team.status === "locked" ? "Locked" : "Forming",
+          `${acceptedCount} / ${team.maxTeamSize}`,
+          "—",
+          "—",
+          "—",
+          "—",
+          "—",
+          "—",
+          formatShortDate(team.createdAt),
+        ]);
+        continue;
+      }
+      for (const member of team.members) {
+        teamMemberRows.push([
+          team.name,
+          team.hackathonTitle,
+          team.department,
+          team.status === "locked" ? "Locked" : "Forming",
+          `${acceptedCount} / ${team.maxTeamSize}`,
+          member.fullName,
+          member.registerNumber,
+          member.role === "leader" ? "Leader" : "Member",
+          member.status === "accepted" ? "Accepted" : "Pending",
+          `Year ${member.academicYear}`,
+          `Semester ${member.semester}`,
+          formatShortDate(team.createdAt),
+        ]);
+      }
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const deptCode = adminDepartment?.code ?? "dept";
+    downloadExcelWorkbook(`${deptCode}-registered-details-${today}`, [
+      {
+        name: "Registrations",
+        headers: [
+          "S.No",
+          "Student ID",
+          "Student Name",
+          "Register No.",
+          "College Email",
+          "Department",
+          "Academic Year",
+          "Semester",
+          "Competition",
+          "Mode",
+          "Team",
+          "Registration Status",
+          "Registered Date",
+          "Last Updated",
+        ],
+        rows: registrationRows,
+      },
+      {
+        name: "Team Rosters",
+        headers: [
+          "Team Name",
+          "Competition",
+          "Department",
+          "Team Status",
+          "Accepted / Max Size",
+          "Member Name",
+          "Register No.",
+          "Role",
+          "Invite Status",
+          "Academic Year",
+          "Semester",
+          "Team Created Date",
+        ],
+        rows: teamMemberRows,
+      },
+    ]);
+
+    toast({
+      variant: "success",
+      title: "Excel report downloaded",
+      description: `${filteredRegistrations.length} registrations and ${teamMemberRows.length} team entries exported.`,
+    });
+  };
 
   return (
     <section className="space-y-5">
@@ -107,11 +251,23 @@ export function AdminParticipationPage() {
             <Badge variant="default">{adminDepartment.name}</Badge>
           ) : undefined
         }
+        action={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={!canExportExcel}
+            onClick={handleDownloadExcel}
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Download Excel (.xlsx)
+          </Button>
+        }
         className="mb-0"
       />
 
       {/* Tab Switcher + Search */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface p-1 self-start">
           <button
             type="button"
@@ -123,7 +279,7 @@ export function AdminParticipationPage() {
             }`}
           >
             <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            Student Registrations ({registrations.length})
+            Student Registrations ({filteredRegistrations.length})
           </button>
           <button
             type="button"
@@ -135,11 +291,11 @@ export function AdminParticipationPage() {
             }`}
           >
             <Users className="w-3.5 h-3.5" aria-hidden="true" />
-            Teams ({teams.length})
+            Teams ({filteredTeams.length})
           </button>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center flex-1 sm:max-w-lg">
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center flex-1 lg:max-w-2xl">
           <div className="relative flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"
@@ -151,7 +307,7 @@ export function AdminParticipationPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
                 activeTab === "registrations"
-                  ? "Search student name, register no., hackathon..."
+                  ? "Search student UID, name, register no., hackathon..."
                   : "Search teams, hackathons, or register numbers..."
               }
               aria-label="Search department participation"
@@ -159,8 +315,20 @@ export function AdminParticipationPage() {
             />
           </div>
 
+          <div className="sm:w-48">
+            <Select
+              aria-label="Filter by competition"
+              options={[
+                { value: "all", label: "All competitions" },
+                ...hackathonOptions,
+              ]}
+              value={hackathonFilter}
+              onChange={(e) => setHackathonFilter(e.target.value)}
+            />
+          </div>
+
           {activeTab === "registrations" && (
-            <div className="sm:w-44">
+            <div className="sm:w-40">
               <Select
                 aria-label="Filter by registration status"
                 options={[

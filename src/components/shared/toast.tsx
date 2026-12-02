@@ -36,6 +36,11 @@ export function useToast() {
     };
   }, []);
 
+  const dismiss = React.useCallback((id: string) => {
+    state = { toasts: state.toasts.filter((t) => t.id !== id) };
+    notify();
+  }, []);
+
   const toast = React.useCallback(
     ({ title, description, variant = "default", duration = TOAST_DEFAULT_DURATION }: ToastAction) => {
       const id = generateId();
@@ -52,13 +57,8 @@ export function useToast() {
 
       return id;
     },
-    [],
+    [dismiss],
   );
-
-  const dismiss = React.useCallback((id: string) => {
-    state = { toasts: state.toasts.filter((t) => t.id !== id) };
-    notify();
-  }, []);
 
   return { toast, dismiss, toasts: listenerState.toasts };
 }

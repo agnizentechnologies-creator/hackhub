@@ -191,7 +191,7 @@ CREATE TABLE IF NOT EXISTS public.hackathons (
   status text NOT NULL DEFAULT 'draft' CHECK (
     status IN ('draft', 'published', 'registration_closed', 'completed', 'cancelled')
   ),
-  created_by uuid NOT NULL REFERENCES public.admin_profiles(id) ON DELETE RESTRICT,
+  created_by uuid REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
 
@@ -225,6 +225,12 @@ ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_registration_
 ALTER TABLE public.hackathons
   ADD CONSTRAINT hackathons_registration_url_http
   CHECK (registration_url IS NULL OR registration_url ~* '^https?://');
+
+ALTER TABLE public.hackathons ALTER COLUMN created_by DROP NOT NULL;
+ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_created_by_fkey;
+ALTER TABLE public.hackathons
+  ADD CONSTRAINT hackathons_created_by_fkey
+  FOREIGN KEY (created_by) REFERENCES public.admin_profiles(id) ON DELETE SET NULL;
 
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_submission_deadline_valid;
 ALTER TABLE public.hackathons
@@ -660,6 +666,53 @@ REVOKE ALL ON FUNCTION public.is_active_admin() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.is_active_admin() FROM anon;
 GRANT EXECUTE ON FUNCTION public.is_active_admin() TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.is_admin_account()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.admin_profiles
+    WHERE id = auth.uid()
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_admin_account() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin_account() FROM anon;
+GRANT EXECUTE ON FUNCTION public.is_admin_account() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.prevent_hackathon_identity_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  caller_role text := coalesce(auth.role(), '');
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id THEN
+    RAISE EXCEPTION 'hackathons.id cannot be modified.';
+  END IF;
+  IF NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'hackathons.created_at cannot be modified.';
+  END IF;
+
+  IF caller_role <> 'service_role'
+     AND CURRENT_USER NOT IN ('postgres', 'supabase_admin') THEN
+    IF NEW.department IS DISTINCT FROM OLD.department THEN
+      RAISE EXCEPTION 'hackathons.department cannot be changed after creation.';
+    END IF;
+    IF NEW.created_by IS DISTINCT FROM OLD.created_by THEN
+      RAISE EXCEPTION 'hackathons.created_by cannot be modified.';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
 -- 3E. Non-recursive RLS membership/registration helpers
 CREATE OR REPLACE FUNCTION public.is_student_registered_for_hackathon(p_hackathon_id uuid)
 RETURNS boolean
@@ -916,8 +969,14 @@ BEGIN
     RAISE EXCEPTION 'Only notification read status may be updated.';
   END IF;
 
-  IF NEW.is_read = true AND OLD.is_read = false AND NEW.read_at IS NULL THEN
-    NEW.read_at := timezone('utc', now());
+  IF NEW.is_read = true THEN
+    IF OLD.is_read = false THEN
+      NEW.read_at := timezone('utc', now());
+    ELSE
+      NEW.read_at := OLD.read_at;
+    END IF;
+  ELSE
+    NEW.read_at := NULL;
   END IF;
 
   RETURN NEW;
@@ -942,6 +1001,9 @@ BEGIN
   END IF;
   IF NEW.leader_id IS DISTINCT FROM OLD.leader_id THEN
     RAISE EXCEPTION 'teams.leader_id is immutable.';
+  END IF;
+  IF NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'teams.created_at is immutable.';
   END IF;
 
   IF EXISTS (
@@ -1237,6 +1299,8 @@ DECLARE
   v_clean_name text := pg_catalog.btrim(coalesce(p_team_name, ''));
   v_profile public.profiles%ROWTYPE;
   v_hackathon public.hackathons%ROWTYPE;
+  v_now timestamptz := timezone('utc', now());
+  v_deadline_end_utc timestamptz;
   v_team_id uuid;
 BEGIN
   IF v_user_id IS NULL THEN
@@ -1258,6 +1322,16 @@ BEGIN
   IF v_hackathon.status <> 'published' THEN
     RAISE EXCEPTION 'Teams can only be created for published hackathons.';
   END IF;
+
+  IF v_hackathon.registration_deadline = (date_trunc('day', v_hackathon.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+    v_deadline_end_utc := v_hackathon.registration_deadline + interval '1 day';
+  ELSE
+    v_deadline_end_utc := v_hackathon.registration_deadline;
+  END IF;
+  IF v_now >= v_deadline_end_utc THEN
+    RAISE EXCEPTION 'Registration deadline has passed; new teams can no longer be created.';
+  END IF;
+
   IF v_hackathon.max_team_size < 2 THEN
     RAISE EXCEPTION 'This competition is configured for solo participation only.';
   END IF;
@@ -1314,13 +1388,16 @@ DECLARE
   v_hackathon public.hackathons%ROWTYPE;
   v_target public.profiles%ROWTYPE;
   v_accepted_count integer;
+  v_total_roster_count integer;
+  v_now timestamptz := timezone('utc', now());
+  v_deadline_end_utc timestamptz;
   v_member_id uuid;
 BEGIN
   IF v_caller_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required.';
   END IF;
-  IF v_reg = '' THEN
-    RAISE EXCEPTION 'Student register number is required.';
+  IF pg_catalog.char_length(v_reg) < 3 THEN
+    RAISE EXCEPTION 'Enter a valid student register number.';
   END IF;
 
   SELECT * INTO v_team FROM public.teams WHERE id = p_team_id FOR UPDATE;
@@ -1337,6 +1414,23 @@ BEGIN
   SELECT * INTO v_hackathon FROM public.hackathons WHERE id = v_team.hackathon_id;
   IF NOT FOUND OR v_hackathon.status <> 'published' THEN
     RAISE EXCEPTION 'Hackathon is no longer open for team changes.';
+  END IF;
+
+  IF v_hackathon.registration_deadline = (date_trunc('day', v_hackathon.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+    v_deadline_end_utc := v_hackathon.registration_deadline + interval '1 day';
+  ELSE
+    v_deadline_end_utc := v_hackathon.registration_deadline;
+  END IF;
+  IF v_now >= v_deadline_end_utc THEN
+    RAISE EXCEPTION 'Registration deadline has passed; invitations are closed.';
+  END IF;
+
+  SELECT count(*) INTO v_total_roster_count
+  FROM public.team_members
+  WHERE team_id = p_team_id;
+
+  IF v_total_roster_count >= GREATEST(v_hackathon.max_team_size * 3, 12) THEN
+    RAISE EXCEPTION 'Too many pending invitations for this team. Cancel unused invites first.';
   END IF;
 
   SELECT * INTO v_target
@@ -1642,6 +1736,12 @@ CREATE TRIGGER trg_hackathons_set_updated_at
   BEFORE UPDATE ON public.hackathons
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_hackathons_lock_identity ON public.hackathons;
+CREATE TRIGGER trg_hackathons_lock_identity
+  BEFORE UPDATE ON public.hackathons
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_hackathon_identity_change();
 
 DROP TRIGGER IF EXISTS trg_hackathons_audit_status ON public.hackathons;
 CREATE TRIGGER trg_hackathons_audit_status

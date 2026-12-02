@@ -680,10 +680,14 @@ export function TeamManagementSection({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (renameValue.trim().length < 2) return;
-                  await renameTeamMutation.mutateAsync({
-                    teamId: viewingTeam.id,
-                    name: renameValue.trim(),
-                  });
+                  try {
+                    await renameTeamMutation.mutateAsync({
+                      teamId: viewingTeam.id,
+                      name: renameValue.trim(),
+                    });
+                  } catch {
+                    // Error toast is handled by useTeamMutations.
+                  }
                 }}
                 className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2"
               >
@@ -793,8 +797,12 @@ export function TeamManagementSection({
                 size="sm"
                 isLoading={removeMemberMutation.isPending}
                 onClick={async () => {
-                  await removeMemberMutation.mutateAsync(memberToRemove.member.id);
-                  setMemberToRemove(null);
+                  try {
+                    await removeMemberMutation.mutateAsync(memberToRemove.member.id);
+                    setMemberToRemove(null);
+                  } catch {
+                    // Error toast is handled by useTeamMutations.
+                  }
                 }}
               >
                 {memberToRemove.member.status === "pending" ? "Cancel Invite" : "Remove"}
@@ -840,8 +848,12 @@ export function TeamManagementSection({
                 size="sm"
                 isLoading={removeMemberMutation.isPending}
                 onClick={async () => {
-                  await removeMemberMutation.mutateAsync(teamToLeave.membershipId);
-                  setTeamToLeave(null);
+                  try {
+                    await removeMemberMutation.mutateAsync(teamToLeave.membershipId);
+                    setTeamToLeave(null);
+                  } catch {
+                    // Error toast is handled by useTeamMutations.
+                  }
                 }}
               >
                 Leave Team

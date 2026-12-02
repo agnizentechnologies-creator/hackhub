@@ -1,10 +1,14 @@
 import * as React from "react";
-import { AlertCircle, Search, Users } from "lucide-react";
+import { AlertCircle, Download, Search, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useToast } from "@/components/shared/toast";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
+import { downloadExcelWorkbook } from "@/lib/excel-export";
+import { formatShortDate } from "@/lib/utils";
 import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import {
   ACADEMIC_YEARS,
@@ -20,6 +24,7 @@ import { useAdminDepartmentStudents } from "@/features/hackathons/use-admin-hack
  */
 export function AdminStudentsPage() {
   const { adminDepartment } = useAdminAuth();
+  const { toast } = useToast();
   const { data: students = [], isLoading, isError } = useAdminDepartmentStudents();
 
   const [search, setSearch] = React.useState("");
@@ -70,6 +75,48 @@ export function AdminStudentsPage() {
     });
   }, [students, search, yearFilter, semesterFilter]);
 
+  const handleDownloadStudentsExcel = () => {
+    if (filteredStudents.length === 0) return;
+
+    const rows = filteredStudents.map((student, index) => [
+      index + 1,
+      student.studentUid || "—",
+      student.fullName,
+      student.registerNumber,
+      student.collegeEmail,
+      student.department,
+      student.academicYear,
+      student.semester,
+      formatShortDate(student.updatedAt),
+    ]);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const deptCode = adminDepartment?.code ?? "dept";
+    downloadExcelWorkbook(`${deptCode}-students-${today}`, [
+      {
+        name: "Students",
+        headers: [
+          "S.No",
+          "Student ID",
+          "Full Name",
+          "Register Number",
+          "College Email",
+          "Department",
+          "Academic Year",
+          "Semester",
+          "Last Updated",
+        ],
+        rows,
+      },
+    ]);
+
+    toast({
+      variant: "success",
+      title: "Student directory downloaded",
+      description: `${filteredStudents.length} student records exported to Excel.`,
+    });
+  };
+
   return (
     <section className="space-y-5">
       <PageHeader
@@ -79,6 +126,18 @@ export function AdminStudentsPage() {
           adminDepartment ? (
             <Badge variant="default">{adminDepartment.name}</Badge>
           ) : undefined
+        }
+        action={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={filteredStudents.length === 0}
+            onClick={handleDownloadStudentsExcel}
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Download Excel (.xlsx)
+          </Button>
         }
         className="mb-0"
       />

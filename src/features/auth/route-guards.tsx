@@ -64,7 +64,8 @@ export function sanitizeInternalRedirect(
     typeof pathname !== "string" ||
     !pathname.startsWith("/") ||
     pathname.startsWith("//") ||
-    pathname.includes("\\")
+    pathname.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(pathname)
   ) {
     return fallback;
   }

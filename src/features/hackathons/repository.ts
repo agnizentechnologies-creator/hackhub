@@ -67,7 +67,7 @@ interface HackathonRow {
   registration_url: string | null;
   external_registration_url: string | null;
   status: DbHackathonStatus;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -227,7 +227,7 @@ function mapRowToHackathon(row: HackathonRow): Hackathon | null {
     eligibleYears,
     eligibleSemesters,
     status: DB_TO_UI_STATUS[row.status] ?? "Draft",
-    createdBy: row.created_by,
+    createdBy: row.created_by ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
