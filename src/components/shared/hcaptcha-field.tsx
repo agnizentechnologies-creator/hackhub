@@ -26,6 +26,7 @@ export const HCaptchaField = React.forwardRef<HCaptchaFieldHandle, HCaptchaField
       ref,
       () => ({
         reset() {
+          setWidgetError(null);
           onTokenChange(null);
           captchaRef.current?.resetCaptcha();
         },

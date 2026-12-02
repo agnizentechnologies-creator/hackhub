@@ -318,6 +318,20 @@ export async function signInStudent(
     throw new Error("Sign in did not return an active session.");
   }
 
+  // Prevent administrator accounts from signing into the Student Portal
+  const { data: adminRow } = await supabase
+    .from("admin_profiles")
+    .select("id")
+    .eq("id", data.user.id)
+    .maybeSingle();
+
+  if (adminRow) {
+    await supabase.auth.signOut();
+    throw new Error(
+      "Administrator accounts cannot sign in to the Student Portal. Please use the Admin Portal.",
+    );
+  }
+
   return { user: data.user, session: data.session };
 }
 
