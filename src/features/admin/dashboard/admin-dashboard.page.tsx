@@ -133,8 +133,8 @@ export function AdminDashboardPage() {
         <Card padding="none" className="overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-border bg-background/50 px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-violet-600" aria-hidden="true" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
+              <Activity className="w-4 h-4 text-accent" aria-hidden="true" />
+              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
                 Recent Registrations
               </h2>
             </div>
@@ -183,8 +183,8 @@ export function AdminDashboardPage() {
         <Card padding="none" className="overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-border bg-background/50 px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
+              <Clock className="w-4 h-4 text-amber-700" aria-hidden="true" />
+              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
                 Upcoming Deadlines
               </h2>
             </div>

@@ -4,31 +4,32 @@ import { Button } from "@/components/ui/button";
 
 export function CTASection() {
   return (
-    <section className="py-20 sm:py-28 bg-surface">
+    <section className="py-16 sm:py-22 bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* High-Contrast Editorial CTA */}
-        <div className="rounded-3xl border border-[#1E293B] bg-[#0B0F19] px-6 py-12 sm:px-12 sm:py-16 text-center text-[#F8FAFC]">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#F472B6] mb-3">
-            Start Building
-          </p>
-          <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-white max-w-2xl mx-auto text-balance">
-            READY TO SHIP YOUR NEXT IDEA?
-          </h2>
-          <p className="mt-4 text-base text-[#A1A19A] max-w-lg mx-auto leading-relaxed">
-            Discover upcoming campus hackathons, build with your team, and track your progress.
-          </p>
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+        <div className="rounded-xl border border-border bg-surface px-6 py-10 sm:px-10 sm:py-12 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">
+              Get Started
+            </p>
+            <h2 className="font-serif text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-primary">
+              Ready to check upcoming department competitions?
+            </h2>
+            <p className="text-sm sm:text-base text-secondary-text leading-relaxed">
+              Create your student account with your register number or browse published listings right away.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             <Link to="/hackathons">
-              <Button size="lg" className="w-full sm:w-auto rounded-full px-7">
+              <Button size="lg" className="w-full sm:w-auto px-6">
                 Explore Hackathons
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Button>
             </Link>
             <Link to="/signup">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="lg"
-                className="w-full sm:w-auto rounded-full px-7 border-white/25 text-white hover:bg-white/10 hover:text-white"
+                className="w-full sm:w-auto px-6"
               >
                 Create Account
               </Button>

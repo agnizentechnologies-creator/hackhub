@@ -55,6 +55,16 @@ export interface RedirectLocationState {
  * Prevents open-redirect / protocol-relative URL abuse on post-login redirects.
  * Only allows internal paths starting with a single `/`.
  */
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function sanitizeInternalRedirect(
   from: RedirectLocationState["from"] | undefined,
   fallback = "/dashboard",
@@ -65,7 +75,7 @@ export function sanitizeInternalRedirect(
     !pathname.startsWith("/") ||
     pathname.startsWith("//") ||
     pathname.includes("\\") ||
-    /[\u0000-\u001F\u007F]/.test(pathname)
+    hasControlCharacter(pathname)
   ) {
     return fallback;
   }

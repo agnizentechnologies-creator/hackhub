@@ -76,13 +76,17 @@ export function AdminSettingsPage() {
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-accent" aria-hidden="true" />
               <h2 className="text-sm font-semibold text-primary">
-                Department Configuration
+                Department Governance &amp; Isolation
               </h2>
             </div>
-            <Badge variant="default">Backend Phase</Badge>
+            <Badge variant="success">Enforced via RLS</Badge>
           </div>
           <div className="px-5 py-4 text-xs text-secondary-text leading-relaxed">
-            Department-specific competition templates, submission guidelines, and default eligibility rules for {adminDepartment?.name ?? "your department"} will be configurable here once Supabase integration is connected.
+            Hackathons, student directories, team rosters, and Excel participation exports are isolated to{" "}
+            <span className="font-medium text-primary">
+              {adminDepartment?.name ?? "your department"}
+            </span>{" "}
+            using row-level database security. Department assignment is locked at the account level.
           </div>
         </Card>
 
@@ -91,13 +95,13 @@ export function AdminSettingsPage() {
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-accent" aria-hidden="true" />
               <h2 className="text-sm font-semibold text-primary">
-                Notification Preferences
+                Portal Session Isolation
               </h2>
             </div>
-            <Badge variant="default">Backend Phase</Badge>
+            <Badge variant="primary">Active</Badge>
           </div>
           <div className="px-5 py-4 text-xs text-secondary-text leading-relaxed">
-            Administrative alert thresholds for closing registration deadlines and student announcements will appear here.
+            The Admin Console (<code className="font-mono text-primary">/admin</code>) maintains its own authenticated session separate from the Student Portal, preventing cross-tab session interference while managing competitions.
           </div>
         </Card>
       </div>

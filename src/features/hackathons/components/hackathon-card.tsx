@@ -87,7 +87,7 @@ export function HackathonCard({
     : "Eligible Students";
 
   return (
-    <article className="group h-full flex flex-col justify-between rounded-2xl border border-border bg-surface p-5 transition-all duration-150 hover:border-[#7C3AED]/60 hover:shadow-md">
+    <article className="group h-full flex flex-col justify-between rounded-xl border border-border bg-surface p-5 transition-all duration-150 hover:border-primary/35 hover:shadow-md">
       <div className="space-y-3.5">
         {/* Top: Organizer identity + Title + Status */}
         <div className="flex items-start justify-between gap-3">
@@ -96,12 +96,12 @@ export function HackathonCard({
               <img
                 src={hackathon.organizerLogoUrl}
                 alt={`${hackathon.organizer} logo`}
-                className="h-10 w-10 shrink-0 rounded-xl border border-border object-contain bg-surface p-1"
+                className="h-10 w-10 shrink-0 rounded-lg border border-border object-contain bg-surface p-1"
               />
             ) : (
               <span
                 aria-hidden="true"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#7C3AED]/30 bg-gradient-to-br from-[#DB2777] to-[#7C3AED] text-xs font-bold text-white"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C6D8EA] bg-accent-tint font-mono text-xs font-semibold text-accent"
               >
                 {organizerInitials}
               </span>
@@ -110,7 +110,7 @@ export function HackathonCard({
               <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text truncate">
                 {hackathon.organizer}
               </p>
-              <h3 className="mt-0.5 text-base font-bold text-primary group-hover:text-[#BE185D] transition-colors leading-snug line-clamp-2 tracking-tight">
+              <h3 className="mt-0.5 text-base font-semibold text-primary group-hover:text-accent transition-colors leading-snug line-clamp-2 tracking-tight">
                 {hackathon.title}
               </h3>
             </div>
@@ -128,9 +128,9 @@ export function HackathonCard({
                 aria-pressed={isSaved}
                 title={isSaved ? "Remove bookmark" : "Save hackathon"}
                 className={cn(
-                  "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
+                  "inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
                   isSaved
-                    ? "border-[#DB2777] bg-[#FCE7F3] text-[#9D174D]"
+                    ? "border-[#C6D8EA] bg-accent-tint text-accent"
                     : "border-border bg-surface text-secondary-text hover:text-primary hover:border-primary/40",
                 )}
               >
@@ -152,11 +152,11 @@ export function HackathonCard({
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-0.5">
           <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
-            <Users className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" aria-hidden="true" />
+            <Users className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
             <span className="truncate">{hackathon.teamSizeLabel}</span>
           </div>
           <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
-            <GraduationCap className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" aria-hidden="true" />
+            <GraduationCap className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
             <span className="truncate">{eligibilitySummary}</span>
           </div>
           <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
@@ -167,10 +167,10 @@ export function HackathonCard({
             <span
               className={
                 hackathon.mode === "Online"
-                  ? "h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
+                  ? "h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0"
                   : hackathon.mode === "Hybrid"
-                  ? "h-1.5 w-1.5 rounded-full bg-violet-500 shrink-0"
-                  : "h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0"
+                  ? "h-1.5 w-1.5 rounded-full bg-amber-600 shrink-0"
+                  : "h-1.5 w-1.5 rounded-full bg-accent shrink-0"
               }
               aria-hidden="true"
             />

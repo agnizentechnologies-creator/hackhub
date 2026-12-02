@@ -11,17 +11,10 @@ export interface AdminMetricItem {
 }
 
 const METRIC_ICON_CLASSES: Record<NonNullable<AdminMetricItem["tone"]>, string> = {
-  indigo: "bg-indigo-50 text-indigo-600",
-  emerald: "bg-emerald-50 text-emerald-600",
-  violet: "bg-violet-50 text-violet-600",
-  amber: "bg-amber-50 text-amber-600",
-};
-
-const METRIC_BORDER_ACCENTS: Record<NonNullable<AdminMetricItem["tone"]>, string> = {
-  indigo: "border-l-indigo-500",
-  emerald: "border-l-emerald-500",
-  violet: "border-l-violet-500",
-  amber: "border-l-amber-500",
+  indigo: "border border-[#C6D8EA] bg-accent-tint text-accent",
+  emerald: "border border-emerald-200 bg-emerald-50 text-emerald-700",
+  violet: "border border-border bg-muted text-primary",
+  amber: "border border-amber-200 bg-amber-50 text-amber-700",
 };
 
 export interface AdminMetricGridProps {
@@ -38,17 +31,13 @@ export function AdminMetricGrid({ metrics }: AdminMetricGridProps) {
         const Icon = metric.icon;
         const tone = metric.tone ?? "indigo";
         const iconClass = METRIC_ICON_CLASSES[tone];
-        const borderAccent = METRIC_BORDER_ACCENTS[tone];
         return (
           <div
             key={metric.id}
-            className={cn(
-              "rounded-lg border border-border border-l-[3px] bg-surface px-4 py-3 flex flex-col justify-between gap-2 hover:border-primary/25 transition-colors",
-              borderAccent,
-            )}
+            className="rounded-lg border border-border bg-surface px-4 py-3.5 flex flex-col justify-between gap-2.5 hover:border-primary/25 transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text truncate">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-secondary-text truncate">
                 {metric.label}
               </span>
               <span
@@ -64,7 +53,7 @@ export function AdminMetricGrid({ metrics }: AdminMetricGridProps) {
               <p className="text-2xl font-bold text-primary tabular-nums leading-none tracking-tight">
                 {metric.value !== null ? metric.value : "—"}
               </p>
-              <p className="mt-1 text-[11px] text-secondary-text truncate">
+              <p className="mt-1.5 text-[11px] text-secondary-text truncate">
                 {metric.caption}
               </p>
             </div>

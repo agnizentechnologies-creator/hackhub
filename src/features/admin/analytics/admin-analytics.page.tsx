@@ -56,28 +56,28 @@ export function AdminAnalyticsPage() {
         <Card padding="md" className="space-y-1">
           <div className="flex items-center justify-between text-xs text-secondary-text">
             <span>Active Registrations</span>
-            <ClipboardCheck className="w-4 h-4 text-violet-600" aria-hidden="true" />
+            <ClipboardCheck className="w-4 h-4 text-accent" aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold text-primary tabular-nums">{activeRegs.length}</p>
         </Card>
         <Card padding="md" className="space-y-1">
           <div className="flex items-center justify-between text-xs text-secondary-text">
             <span>Completed</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold text-primary tabular-nums">{completedRegs.length}</p>
         </Card>
         <Card padding="md" className="space-y-1">
           <div className="flex items-center justify-between text-xs text-secondary-text">
             <span>Formed Teams</span>
-            <Users className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+            <Users className="w-4 h-4 text-primary" aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold text-primary tabular-nums">{teams.length}</p>
         </Card>
         <Card padding="md" className="space-y-1">
           <div className="flex items-center justify-between text-xs text-secondary-text">
             <span>Department Students</span>
-            <Trophy className="w-4 h-4 text-amber-600" aria-hidden="true" />
+            <Trophy className="w-4 h-4 text-amber-700" aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold text-primary tabular-nums">{students.length}</p>
         </Card>

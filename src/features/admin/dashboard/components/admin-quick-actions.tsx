@@ -8,7 +8,7 @@ const QUICK_ACTIONS = [
     description: "Set up a new campus competition",
     href: "/admin/hackathons/new",
     icon: PlusCircle,
-    iconClass: "bg-indigo-50 text-indigo-600",
+    iconClass: "border border-[#C6D8EA] bg-accent-tint text-accent",
   },
   {
     id: "manage-hackathons",
@@ -16,7 +16,7 @@ const QUICK_ACTIONS = [
     description: "Review competition statuses and schedules",
     href: "/admin/hackathons",
     icon: Trophy,
-    iconClass: "bg-amber-50 text-amber-600",
+    iconClass: "border border-amber-200 bg-amber-50 text-amber-700",
   },
   {
     id: "view-students",
@@ -24,15 +24,15 @@ const QUICK_ACTIONS = [
     description: "Inspect student academic directory",
     href: "/admin/students",
     icon: Users,
-    iconClass: "bg-violet-50 text-violet-600",
+    iconClass: "border border-border bg-muted text-primary",
   },
   {
     id: "view-participation",
-    label: "View Participation",
-    description: "Monitor registrations and teams",
+    label: "Participation & Excel",
+    description: "Monitor registrations and download rosters",
     href: "/admin/participation",
     icon: ClipboardCheck,
-    iconClass: "bg-emerald-50 text-emerald-600",
+    iconClass: "border border-emerald-200 bg-emerald-50 text-emerald-700",
   },
 ] as const;
 
@@ -44,7 +44,7 @@ export function AdminQuickActions() {
     <section aria-labelledby="admin-quick-actions-heading" className="space-y-3">
       <h2
         id="admin-quick-actions-heading"
-        className="text-xs font-semibold uppercase tracking-wider text-secondary-text"
+        className="font-mono text-xs font-medium uppercase tracking-wider text-secondary-text"
       >
         Quick Actions
       </h2>
@@ -55,7 +55,7 @@ export function AdminQuickActions() {
             <Link
               key={action.id}
               to={action.href}
-              className="group rounded-lg border border-border bg-surface px-3.5 py-3 hover:border-[#DB2777]/50 hover:bg-muted/30 transition-all duration-150 flex items-center justify-between gap-3"
+              className="group rounded-lg border border-border bg-surface px-3.5 py-3 hover:border-accent/50 hover:bg-muted/25 transition-all duration-150 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${action.iconClass}`}>

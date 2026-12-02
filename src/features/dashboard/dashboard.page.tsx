@@ -180,7 +180,7 @@ export function StudentDashboard() {
         (r) => r.registrationStatus === "registered",
       ).length,
       icon: CalendarCheck,
-      iconClass: "bg-indigo-50 text-indigo-600",
+      iconClass: "bg-accent-tint text-accent border-[#C6D8EA]",
     },
     {
       label: "Pending / Waitlist",
@@ -190,7 +190,7 @@ export function StudentDashboard() {
           r.registrationStatus === "waitlisted",
       ).length,
       icon: Layers,
-      iconClass: "bg-violet-50 text-violet-600",
+      iconClass: "bg-muted text-primary border-border",
     },
     {
       label: "Completed",
@@ -198,13 +198,13 @@ export function StudentDashboard() {
         (r) => r.registrationStatus === "completed",
       ).length,
       icon: CheckCircle2,
-      iconClass: "bg-emerald-50 text-emerald-600",
+      iconClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
     },
     {
       label: "Saved",
       value: savedIds.size,
       icon: Bookmark,
-      iconClass: "bg-amber-50 text-amber-600",
+      iconClass: "bg-amber-50 text-amber-700 border-amber-200",
     },
   ];
 
@@ -213,15 +213,22 @@ export function StudentDashboard() {
       {/* 1. Welcome & Academic Overview */}
       <header className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
         <div className="space-y-2 min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#BE185D]">
-            Student Innovation Workspace
-          </p>
-          <h1 className="text-2xl sm:text-4xl font-bold text-primary tracking-[-0.03em] leading-tight">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+              Student Workspace
+            </span>
+            {profile.studentUid && (
+              <span className="rounded border border-[#C6D8EA] bg-accent-tint px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+                {profile.studentUid}
+              </span>
+            )}
+          </div>
+          <h1 className="font-serif text-3xl sm:text-4xl font-medium text-primary tracking-[-0.02em] leading-tight">
             Welcome back, {profile.fullName}
           </h1>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-secondary-text">
             <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
-              <GraduationCap className="w-4 h-4 text-[#7C3AED] shrink-0" aria-hidden="true" />
+              <GraduationCap className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
               {profile.department}
             </span>
             <span aria-hidden="true">·</span>
@@ -242,7 +249,7 @@ export function StudentDashboard() {
             Edit Profile
           </Button>
           <Link to="/hackathons">
-            <Button size="sm" className="rounded-full">
+            <Button size="sm">
               <Compass className="w-4 h-4" aria-hidden="true" />
               Explore Hackathons
             </Button>
@@ -266,7 +273,7 @@ export function StudentDashboard() {
           <a
             key={item.href}
             href={item.href}
-            className="inline-flex items-center rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-secondary-text hover:border-[#EC4899] hover:text-primary transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-secondary-text hover:border-accent/50 hover:text-primary transition-colors whitespace-nowrap shrink-0"
           >
             {item.label}
           </a>
@@ -280,10 +287,10 @@ export function StudentDashboard() {
           return (
             <div
               key={metric.label}
-              className="rounded-xl border border-border bg-surface p-4 flex items-center justify-between gap-3 hover:border-[#7C3AED]/60 transition-colors"
+              className="rounded-lg border border-border bg-surface p-4 flex items-center justify-between gap-3 hover:border-primary/25 transition-colors"
             >
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text truncate">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-secondary-text truncate">
                   {metric.label}
                 </p>
                 <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-primary tabular-nums leading-none tracking-tight">
@@ -292,7 +299,7 @@ export function StudentDashboard() {
               </div>
               <span
                 className={cn(
-                  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border",
+                  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border",
                   metric.iconClass,
                 )}
               >
@@ -311,7 +318,7 @@ export function StudentDashboard() {
           <Card id="participation" padding="none" className="overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
+                <ClipboardList className="w-4 h-4 text-accent" aria-hidden="true" />
                 <h2 className="text-base font-semibold text-primary">
                   My Registrations
                 </h2>
@@ -492,7 +499,7 @@ export function StudentDashboard() {
           <section id="saved" className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Bookmark className="w-4 h-4 text-[#DB2777]" aria-hidden="true" />
+                <Bookmark className="w-4 h-4 text-accent" aria-hidden="true" />
                 <h2 className="text-base font-semibold text-primary">
                   Saved Hackathons
                 </h2>
@@ -529,7 +536,7 @@ export function StudentDashboard() {
                 {savedHackathonsList.map((item) => (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4 hover:border-[#EC4899]/50 transition-colors"
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-surface p-4 hover:border-primary/30 transition-colors"
                   >
                     <div className="min-w-0 space-y-1">
                       <p className="text-sm font-semibold text-primary truncate">
@@ -615,7 +622,7 @@ export function StudentDashboard() {
                 <Link
                   key={category}
                   to={`/hackathons?category=${encodeURIComponent(category)}`}
-                  className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text hover:border-[#7C3AED]/40 hover:bg-[#EDE9FE]/50 hover:text-[#6D28D9] transition-all duration-150"
+                  className="inline-flex items-center rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text hover:border-accent/50 hover:bg-accent-tint hover:text-accent transition-all duration-150"
                 >
                   {category}
                 </Link>
@@ -776,7 +783,7 @@ export function StudentDashboard() {
                   {profile.studentUid && (
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-secondary-text">Student ID</dt>
-                      <dd className="font-semibold text-accent text-right tabular-nums">
+                      <dd className="font-mono font-semibold text-accent text-right tabular-nums">
                         {profile.studentUid}
                       </dd>
                     </div>
@@ -787,7 +794,7 @@ export function StudentDashboard() {
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-secondary-text">Register No.</dt>
-                    <dd className="font-medium text-primary text-right tabular-nums">
+                    <dd className="font-mono font-medium text-primary text-right tabular-nums">
                       {profile.registerNumber}
                     </dd>
                   </div>

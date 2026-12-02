@@ -3,31 +3,31 @@ import { motion, useReducedMotion } from "framer-motion";
 const STEPS = [
   {
     number: "01",
-    label: "DISCOVER",
-    title: "Find eligible competitions",
+    label: "SIGN UP",
+    title: "Create your student profile",
     description:
-      "Explore published hackathons matched to your academic department, year, and current semester.",
+      "Register with your college email, register number, department, academic year, and current semester to receive your Student ID.",
   },
   {
     number: "02",
-    label: "CONNECT",
-    title: "Form or join a team",
+    label: "FILTER",
+    title: "Check eligible competitions",
     description:
-      "Create a team for multi-member challenges and invite teammates using their campus register number.",
+      "Browse hackathons published for your department and filter by mode, category, team format, or closing deadline.",
   },
   {
     number: "03",
-    label: "BUILD",
-    title: "Stay ahead of deadlines",
+    label: "TEAM UP",
+    title: "Form or accept a squad",
     description:
-      "Bookmark competitions, monitor closing-soon alerts, and align your team before lock.",
+      "Invite classmates from your department using their register number or accept pending team invitations from your dashboard.",
   },
   {
     number: "04",
-    label: "SUBMIT",
-    title: "Register & compete",
+    label: "REGISTER",
+    title: "Confirm & track status",
     description:
-      "Complete internal or official external registration and track your participation status.",
+      "Register directly inside HackHub Campus, bookmark deadlines, and follow status updates through event completion.",
   },
 ] as const;
 
@@ -35,19 +35,19 @@ export function HowItWorksSection() {
   const isReducedMotion = useReducedMotion();
 
   return (
-    <section id="how-it-works" className="py-16 sm:py-24 border-b border-border bg-[#F1F5F9]">
+    <section id="how-it-works" className="py-16 sm:py-22 border-b border-border bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-12">
-          <div className="max-w-2xl space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#7C3AED]">
-              Participant Journey
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-10">
+          <div className="max-w-2xl space-y-2">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">
+              Student workflow
             </p>
-            <h2 className="text-3xl sm:text-5xl font-bold text-primary tracking-[-0.03em] leading-[1.05]">
-              FROM IDEA TO DEMO DAY IN FOUR STEPS.
+            <h2 className="font-serif text-3xl sm:text-4xl font-medium text-primary tracking-[-0.02em] leading-[1.12]">
+              From student signup to competition day in four steps.
             </h2>
           </div>
           <p className="text-sm text-secondary-text max-w-sm leading-relaxed">
-            A structured workflow from discovering eligible challenges to submitting with your campus team.
+            Every step enforces your department and semester eligibility automatically.
           </p>
         </div>
 
@@ -55,21 +55,21 @@ export function HowItWorksSection() {
           {STEPS.map((step, index) => (
             <motion.li
               key={step.number}
-              initial={isReducedMotion ? false : { opacity: 0, y: 12 }}
+              initial={isReducedMotion ? false : { opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.35, delay: index * 0.05 }}
-              className="relative pt-7 pb-6 sm:px-5 lg:first:pl-0 lg:last:pr-0 border-b sm:border-b-0 lg:border-r lg:last:border-r-0 border-border"
+              transition={{ duration: 0.3, delay: index * 0.04 }}
+              className="relative pt-6 pb-6 sm:px-5 lg:first:pl-0 lg:last:pr-0 border-b sm:border-b-0 lg:border-r lg:last:border-r-0 border-border"
             >
-              <div className="flex items-center gap-3 mb-4">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#FCE7F3] text-xs font-bold text-[#9D174D] tabular-nums">
+              <div className="flex items-center gap-2.5 mb-3.5">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#C6D8EA] bg-accent-tint font-mono text-xs font-semibold text-accent tabular-nums">
                   {step.number}
                 </span>
-                <span className="text-[11px] font-bold uppercase tracking-widest text-[#7C3AED]">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-secondary-text">
                   {step.label}
                 </span>
               </div>
-              <h3 className="text-lg font-bold text-primary tracking-tight mb-2">
+              <h3 className="text-base font-semibold text-primary tracking-tight mb-1.5">
                 {step.title}
               </h3>
               <p className="text-sm text-secondary-text leading-relaxed">

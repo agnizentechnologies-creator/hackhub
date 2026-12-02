@@ -1,134 +1,143 @@
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Code2, Cpu, GitBranch, Layers, Sparkles, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileSpreadsheet, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const WORKFLOW_NODES = [
-  { code: "01", label: "DISCOVER", detail: "Department-scoped challenges", icon: Layers },
-  { code: "02", label: "CONNECT", detail: "Form verified campus teams", icon: Users },
-  { code: "03", label: "BUILD", detail: "Prototype & iterate fast", icon: Code2 },
-  { code: "04", label: "SHIP", detail: "Register & demo on stage", icon: GitBranch },
+const SAMPLE_NOTICEBOARD = [
+  {
+    code: "BME-2026",
+    title: "Biomedical Device Design Sprint",
+    scope: "Biomedical Engineering · Year 2–4",
+    format: "Team (2–4)",
+    status: "Open",
+  },
+  {
+    code: "BT-2026",
+    title: "Applied Bioprocess Ideathon",
+    scope: "Biotechnology · All Semesters",
+    format: "Team (2–3)",
+    status: "Open",
+  },
 ] as const;
 
 export function HeroSection() {
   const isReducedMotion = useReducedMotion();
 
   return (
-    <section className="relative overflow-hidden border-b border-border bg-[#F8FAFC] pt-12 pb-16 sm:pt-16 sm:pb-24">
+    <section className="relative border-b border-border bg-background pt-12 pb-16 sm:pt-16 sm:pb-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left: Brand Label, Headline, Description, CTAs */}
+          {/* Left: Editorial Heading & Primary Actions */}
           <motion.div
-            initial={isReducedMotion ? false : { opacity: 0, y: 14 }}
+            initial={isReducedMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.35 }}
             className="lg:col-span-6 space-y-6"
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
-              <span className="h-2 w-2 rounded-full bg-[#EC4899]" aria-hidden="true" />
-              HackHub Campus · Innovation Ecosystem
+            <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+              Department Hackathon &amp; Team Registry
             </div>
 
-            <h1 className="text-4xl sm:text-5xl xl:text-[58px] font-bold text-primary tracking-[-0.035em] leading-[1.02] text-balance">
-              WHERE IDEAS
-              <br />
-              BECOME{" "}
-              <span className="inline-block rounded-lg bg-[#DB2777] px-3 py-0.5 text-white">
-                REALITY.
-              </span>
+            <h1 className="font-serif text-4xl sm:text-5xl xl:text-[54px] font-medium text-primary tracking-[-0.02em] leading-[1.06] text-balance">
+              Department hackathons, teams, and registrations in one place.
             </h1>
 
-            <p className="max-w-lg text-base sm:text-lg text-secondary-text leading-relaxed">
-              The campus hackathon workspace built for student builders. Discover
-              department competitions, form verified teams, and track every milestone in one place.
+            <p className="max-w-lg text-base text-secondary-text leading-relaxed">
+              Students see competitions matching their department, year, and semester,
+              form squads by register number, and track deadlines without chasing
+              scattered forms.
             </p>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <Link to="/hackathons">
-                <Button size="lg" className="w-full sm:w-auto rounded-full px-7">
-                  Explore Hackathons
+                <Button size="lg" className="w-full sm:w-auto px-6">
+                  Browse Competitions
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Button>
               </Link>
               <Link to="/signup">
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="lg"
-                  className="w-full sm:w-auto rounded-full px-7"
+                  className="w-full sm:w-auto px-6"
                 >
-                  Create Account
+                  Student Registration
                 </Button>
               </Link>
             </div>
+
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-secondary-text border-t border-border/80">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                Verified Student IDs (<code className="font-mono text-primary">HH-BME-0001</code>)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                Register-number squad invites
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <FileSpreadsheet className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                Department coordinator exports
+              </span>
+            </div>
           </motion.div>
 
-          {/* Right: Abstract Innovation & Collaboration Graphic */}
+          {/* Right: Realistic Campus Competition Ledger Preview */}
           <motion.div
-            initial={isReducedMotion ? false : { opacity: 0, y: 18 }}
+            initial={isReducedMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.08 }}
+            transition={{ duration: 0.4, delay: 0.06 }}
             className="lg:col-span-6"
           >
-            <div className="relative overflow-hidden rounded-2xl border border-[#1E293B] bg-[#0B0F19] p-6 sm:p-8 text-[#F8FAFC]">
-              {/* Subtle geometric grid backdrop */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-25"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle at 1px 1px, rgba(148,163,184,0.35) 1px, transparent 0)",
-                  backgroundSize: "24px 24px",
-                }}
-              />
-
-              <div className="relative space-y-6">
-                {/* Top studio bar */}
-                <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                  <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#F472B6]">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    Build · Break · Innovate
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-[#CBD5E1]">
-                    <Cpu className="w-3 h-3 text-[#A78BFA]" aria-hidden="true" />
-                    Campus Studio
+            <div className="rounded-xl border border-border bg-surface shadow-sm overflow-hidden">
+              <div className="flex items-center justify-between border-b border-border bg-muted/45 px-5 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
+                    Campus Noticeboard
                   </span>
                 </div>
+                <span className="font-mono text-[11px] text-secondary-text">
+                  Academic Term 2026
+                </span>
+              </div>
 
-                {/* Connected workflow nodes */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {WORKFLOW_NODES.map((node) => {
-                    const Icon = node.icon;
-                    return (
-                      <div
-                        key={node.code}
-                        className="group flex items-start gap-3.5 rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-colors hover:border-[#EC4899]/50"
-                      >
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111827] text-[#F472B6]">
-                          <Icon className="w-4 h-4" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold tracking-widest text-[#A78BFA]">
-                              {node.code}
-                            </span>
-                            <span className="text-xs font-bold tracking-wide text-white">
-                              {node.label}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-[#94A3B8] leading-relaxed">
-                            {node.detail}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              <div className="divide-y divide-border">
+                {SAMPLE_NOTICEBOARD.map((item) => (
+                  <div key={item.code} className="p-5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-medium text-accent bg-accent-tint border border-[#C6D8EA] rounded px-2 py-0.5">
+                        {item.code}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300/80 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                        {item.status}
+                      </span>
+                    </div>
+                    <h2 className="text-base font-semibold text-primary">
+                      {item.title}
+                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary-text">
+                      <span>{item.scope}</span>
+                      <span className="font-mono text-[11px] text-primary">
+                        {item.format}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-                {/* Bottom architectural bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-[#94A3B8]">
-                  <span>Department-scoped eligibility</span>
-                  <span className="font-semibold text-[#F472B6]">Student &amp; Admin Portals</span>
-                </div>
+              <div className="border-t border-border bg-background/70 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-secondary-text">
+                  Scoped to <strong className="font-medium text-primary">Biomedical Engineering</strong> &amp;{" "}
+                  <strong className="font-medium text-primary">Biotechnology</strong>
+                </span>
+                <Link
+                  to="/login"
+                  className="font-medium text-accent hover:underline"
+                >
+                  Student Sign In →
+                </Link>
               </div>
             </div>
           </motion.div>

@@ -260,13 +260,13 @@ export function AdminStudentsPage() {
                 <tbody className="divide-y divide-border">
                   {filteredStudents.map((student) => (
                     <tr key={student.id} className="hover:bg-background/50 transition-colors">
-                      <td className="py-3.5 px-4 font-semibold text-accent tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono font-semibold text-accent tabular-nums whitespace-nowrap">
                         {student.studentUid || "—"}
                       </td>
                       <td className="py-3.5 px-3 font-medium text-primary">
                         {student.fullName}
                       </td>
-                      <td className="py-3.5 px-3 text-primary tabular-nums">
+                      <td className="py-3.5 px-3 font-mono text-primary tabular-nums">
                         {student.registerNumber}
                       </td>
                       <td className="py-3.5 px-3 text-secondary-text">

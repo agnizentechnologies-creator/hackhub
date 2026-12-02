@@ -120,12 +120,19 @@ function buildWorksheetXml(sheet: ExcelSheetInput): string {
   for (const row of sheet.rows) {
     for (let c = 0; c < row.length; c++) {
       const val = row[c];
-      const len = val === null || val === undefined ? 0 : String(val).length + 3;
+      const text = val === null || val === undefined ? "" : String(val);
+      const maxLine = text
+        .split(/\r?\n/)
+        .reduce((acc, line) => Math.max(acc, line.length), 0);
+      const len = maxLine + 3;
       if (len > colWidths[c]) {
-        colWidths[c] = Math.min(44, len);
+        colWidths[c] = Math.min(48, len);
       }
     }
   }
+
+  const lastCol = columnIndexToLetters(colCount - 1);
+  const lastRow = sheet.rows.length + 1;
 
   const colsXml = colWidths
     .map(
@@ -174,8 +181,9 @@ function buildWorksheetXml(sheet: ExcelSheetInput): string {
 
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
-    "<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>",
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
+    `<dimension ref="A1:${lastCol}${lastRow}"/>`,
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>',
     `<cols>${colsXml}</cols>`,
     `<sheetData>${rowsXml.join("")}</sheetData>`,
     "</worksheet>",
@@ -410,11 +418,12 @@ export function downloadExcelWorkbook(
 
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
+  anchor.style.display = "none";
   anchor.href = url;
   anchor.download = finalName;
   anchor.rel = "noopener";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

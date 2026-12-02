@@ -74,8 +74,8 @@ const VARIANT_ICONS: Record<ColorVariant, React.ElementType> = {
 
 const VARIANT_CLASSES: Record<ColorVariant, string> = {
   default: "border-border bg-surface text-primary",
-  primary: "border-indigo-200 bg-indigo-50 text-indigo-700",
-  violet: "border-violet-200 bg-violet-50 text-violet-700",
+  primary: "border-[#C6D8EA] bg-accent-tint text-accent",
+  violet: "border-border bg-muted text-primary",
   success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   warning: "border-amber-200 bg-amber-50 text-amber-700",
   danger: "border-rose-200 bg-rose-50 text-rose-700",

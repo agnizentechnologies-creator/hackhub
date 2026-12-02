@@ -245,7 +245,7 @@ export function HackathonsList() {
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-primary tracking-tight leading-tight">
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-primary tracking-[-0.02em] leading-tight">
               Explore Hackathons
             </h1>
             {studentSignedInWithProfile && profile && (
@@ -318,9 +318,9 @@ export function HackathonsList() {
                 onClick={() => setSavedOnly((prev) => !prev)}
                 aria-pressed={savedOnly}
                 className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
+                  "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer",
                   savedOnly
-                    ? "border-[#DB2777] bg-[#FCE7F3] text-[#9D174D]"
+                    ? "border-[#C6D8EA] bg-accent-tint text-accent font-semibold"
                     : "border-border bg-background/70 text-secondary-text hover:text-primary",
                 )}
               >
@@ -359,9 +359,9 @@ export function HackathonsList() {
             type="button"
             onClick={() => updateUrlParam("category", "all")}
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+              "shrink-0 whitespace-nowrap rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
               filters.category === "all"
-                ? "border-[#DB2777] bg-[#DB2777] text-white"
+                ? "border-primary bg-primary text-white"
                 : "border-border bg-surface text-secondary-text hover:border-primary/25 hover:text-primary",
             )}
           >
@@ -378,10 +378,10 @@ export function HackathonsList() {
                 }
                 aria-pressed={isSelected}
                 className={cn(
-                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  "shrink-0 whitespace-nowrap rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                   isSelected
-                    ? "border-[#7C3AED] bg-[#7C3AED] text-white"
-                    : "border-border bg-surface text-secondary-text hover:border-[#7C3AED]/40 hover:bg-[#EDE9FE]/50 hover:text-[#6D28D9]",
+                    ? "border-accent bg-accent text-white"
+                    : "border-border bg-surface text-secondary-text hover:border-accent/40 hover:bg-accent-tint hover:text-accent",
                 )}
               >
                 {category}
@@ -520,7 +520,7 @@ export function HackathonsList() {
                   "mx-auto flex h-10 w-10 items-center justify-center rounded-xl border",
                   hasAnyActiveFilter
                     ? "border-amber-200 bg-amber-50 text-amber-600"
-                    : "border-[#EC4899]/30 bg-[#FCE7F3] text-[#DB2777]",
+                    : "border-[#C6D8EA] bg-accent-tint text-accent",
                 )}
               >
                 <Compass className="w-5 h-5" aria-hidden="true" />

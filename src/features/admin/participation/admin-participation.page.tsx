@@ -469,7 +469,7 @@ export function AdminParticipationPage() {
                             {reg.student?.collegeEmail ?? "—"}
                           </p>
                         </td>
-                        <td className="py-3 px-3 font-medium text-primary tabular-nums">
+                        <td className="py-3 px-3 font-mono font-medium text-primary tabular-nums">
                           {reg.student?.studentUid && (
                             <p className="text-[11px] font-semibold text-accent">
                               {reg.student.studentUid}

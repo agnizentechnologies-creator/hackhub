@@ -93,29 +93,29 @@ export function Navbar() {
   ];
 
   return (
-    <nav className="sticky top-0 z-40 border-b border-border bg-[#F8FAFC]/92 backdrop-blur-md">
+    <nav className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         {/* Left: Brand */}
         <Link
           to={isStudentSignedIn ? "/dashboard" : "/"}
-          className="group flex items-center gap-2.5 text-primary hover:text-primary shrink-0 rounded-lg"
+          className="group flex items-center gap-2.5 text-primary hover:text-primary shrink-0 rounded-md"
           aria-label="HackHub Campus home"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#DB2777] to-[#7C3AED] text-xs font-bold text-white transition-transform duration-150 group-hover:scale-105">
-            H
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-primary font-mono text-xs font-semibold text-white transition-colors group-hover:bg-accent">
+            HH
           </span>
           <span className="flex items-center gap-2">
             <span className="text-sm font-bold text-primary tracking-tight">
               HackHub
             </span>
-            <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
+            <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-secondary-text">
               Campus
             </span>
           </span>
         </Link>
 
         {/* Center: Primary Navigation */}
-        <div className="hidden md:flex items-center gap-1 rounded-full border border-border bg-surface p-1 text-sm">
+        <div className="hidden md:flex items-center gap-1 text-sm">
           {navLinks.map((link) => {
             const active = isActive(link.href);
             return (
@@ -124,9 +124,9 @@ export function Navbar() {
                 to={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-medium transition-all duration-150",
+                  "rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors duration-150",
                   active
-                    ? "bg-[#FCE7F3] text-[#9D174D] font-semibold"
+                    ? "bg-accent-tint text-accent font-semibold"
                     : "text-secondary-text hover:text-primary hover:bg-muted/70",
                 )}
               >
@@ -144,9 +144,9 @@ export function Navbar() {
                 type="button"
                 onClick={() => navigate("/dashboard#notifications")}
                 className={cn(
-                  "relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer",
+                  "relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-transparent transition-colors cursor-pointer",
                   location.hash === "#notifications"
-                    ? "bg-muted text-primary"
+                    ? "bg-muted text-primary border-border"
                     : "text-secondary-text hover:bg-muted hover:text-primary",
                 )}
                 aria-label={
@@ -159,7 +159,7 @@ export function Navbar() {
                 <Bell className="w-4 h-4" aria-hidden="true" />
                 {unreadCount > 0 && (
                   <span
-                    className="absolute top-2 right-2 h-2 w-2 rounded-full bg-[#EC4899] ring-2 ring-surface"
+                    className="absolute top-2 right-2 h-2 w-2 rounded-full bg-accent ring-2 ring-surface"
                     aria-hidden="true"
                   />
                 )}
@@ -183,9 +183,9 @@ export function Navbar() {
               >
                 <button
                   type="button"
-                  className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface pl-1.5 pr-3 text-xs font-medium text-primary hover:border-primary/35 hover:bg-muted/50 transition-all duration-150 cursor-pointer"
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface pl-1.5 pr-3 text-xs font-medium text-primary hover:border-primary/35 hover:bg-muted/40 transition-all duration-150 cursor-pointer"
                 >
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0B0F19] text-[11px] font-semibold text-[#F472B6]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-accent-tint font-mono text-[11px] font-semibold text-accent">
                     {initials}
                   </span>
                   <span className="max-w-[130px] truncate">{studentName}</span>
@@ -197,12 +197,12 @@ export function Navbar() {
             <>
               <Link
                 to="/login"
-                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-secondary-text hover:text-primary hover:bg-muted/70 transition-colors"
+                className="rounded-md px-3.5 py-1.5 text-xs font-medium text-secondary-text hover:text-primary hover:bg-muted/70 transition-colors"
               >
                 Sign in
               </Link>
               <Link to="/signup">
-                <Button variant="primary" size="sm" className="rounded-full">
+                <Button variant="primary" size="sm">
                   Create Account
                 </Button>
               </Link>
