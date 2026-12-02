@@ -717,7 +717,7 @@ export async function listDepartmentStudentsForAdmin(
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, full_name, register_number, college_email, department, academic_year, semester, updated_at",
+      "id, student_uid, full_name, register_number, college_email, department, academic_year, semester, updated_at",
     )
     .eq("department", departmentName)
     .order("full_name", { ascending: true });
@@ -731,6 +731,7 @@ export async function listDepartmentStudentsForAdmin(
 
   interface AdminStudentRow {
     id: string;
+    student_uid?: string | null;
     full_name: string;
     register_number: string;
     college_email: string;
@@ -750,6 +751,7 @@ export async function listDepartmentStudentsForAdmin(
 
       return {
         id: row.id,
+        studentUid: row.student_uid ?? "",
         fullName: row.full_name,
         registerNumber: row.register_number,
         collegeEmail: row.college_email,
@@ -1064,6 +1066,7 @@ export async function cancelStudentRegistration(
 
 interface AdminRegistrationJoinedStudentRow {
   id: string;
+  student_uid?: string | null;
   full_name: string;
   register_number: string;
   college_email: string;
@@ -1090,7 +1093,7 @@ interface AdminRegistrationRow {
 }
 
 const ADMIN_REGISTRATION_SELECT_COLUMNS =
-  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, profiles (id, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
+  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
 
 function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRecord {
   const joinedHackathon = Array.isArray(row.hackathons)
@@ -1120,6 +1123,7 @@ function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRe
     student: joinedStudent
       ? {
           id: joinedStudent.id,
+          studentUid: joinedStudent.student_uid ?? "",
           fullName: joinedStudent.full_name,
           registerNumber: joinedStudent.register_number,
           collegeEmail: joinedStudent.college_email,

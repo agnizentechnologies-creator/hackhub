@@ -206,6 +206,7 @@ export interface AdminRegistrationRecord {
   updatedAt: string;
   student: {
     id: string;
+    studentUid: string;
     fullName: string;
     registerNumber: string;
     collegeEmail: string;

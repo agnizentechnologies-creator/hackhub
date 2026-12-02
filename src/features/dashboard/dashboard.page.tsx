@@ -773,6 +773,14 @@ export function StudentDashboard() {
                   Personal
                 </p>
                 <dl className="space-y-1.5">
+                  {profile.studentUid && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-secondary-text">Student ID</dt>
+                      <dd className="font-semibold text-accent text-right tabular-nums">
+                        {profile.studentUid}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-secondary-text">Full Name</dt>
                     <dd className="font-medium text-primary text-right">{profile.fullName}</dd>

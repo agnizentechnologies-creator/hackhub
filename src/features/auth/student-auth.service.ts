@@ -43,6 +43,7 @@ export interface StudentSignupResult {
 
 interface ProfileRow {
   id: string;
+  student_uid?: string | null;
   full_name: string;
   register_number: string;
   college_email: string;
@@ -110,6 +111,7 @@ export function mapProfileRowToStudentProfile(row: ProfileRow): StudentProfile |
 
   return {
     id: row.id,
+    studentUid: row.student_uid ?? "",
     fullName: row.full_name,
     registerNumber: row.register_number,
     collegeEmail: row.college_email,
@@ -194,7 +196,7 @@ export async function fetchStudentProfile(
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
+      "id, student_uid, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
     )
     .eq("id", userId)
     .maybeSingle();
@@ -377,7 +379,7 @@ export async function saveStudentProfileRecord(
       })
       .eq("id", userId)
       .select(
-        "id, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
+        "id, student_uid, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
       )
       .single();
 
@@ -445,7 +447,7 @@ export async function saveStudentProfileRecord(
       semester: semesterNum,
     })
     .select(
-      "id, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
+      "id, student_uid, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
     )
     .single();
 

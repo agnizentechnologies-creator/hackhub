@@ -60,6 +60,7 @@ export function AdminStudentsPage() {
       }
       if (q) {
         return (
+          student.studentUid.toLowerCase().includes(q) ||
           student.fullName.toLowerCase().includes(q) ||
           student.registerNumber.toLowerCase().includes(q) ||
           student.collegeEmail.toLowerCase().includes(q)
@@ -168,7 +169,12 @@ export function AdminStudentsPage() {
                     <p className="text-sm font-semibold text-primary">{student.fullName}</p>
                     <p className="text-xs text-secondary-text">{student.collegeEmail}</p>
                   </div>
-                  <Badge variant="default">{student.registerNumber}</Badge>
+                  <div className="flex flex-col items-end gap-1">
+                    {student.studentUid && (
+                      <Badge variant="primary">{student.studentUid}</Badge>
+                    )}
+                    <Badge variant="default">{student.registerNumber}</Badge>
+                  </div>
                 </div>
                 <p className="text-xs text-secondary-text">
                   {student.department} · {student.academicYear} · {student.semester}
@@ -183,7 +189,8 @@ export function AdminStudentsPage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-border bg-background/70 text-secondary-text">
-                    <th className="py-3 px-4 font-semibold">Name</th>
+                    <th className="py-3 px-4 font-semibold">Student ID</th>
+                    <th className="py-3 px-3 font-semibold">Name</th>
                     <th className="py-3 px-3 font-semibold">Register number</th>
                     <th className="py-3 px-3 font-semibold">Email</th>
                     <th className="py-3 px-3 font-semibold">Department</th>
@@ -194,7 +201,10 @@ export function AdminStudentsPage() {
                 <tbody className="divide-y divide-border">
                   {filteredStudents.map((student) => (
                     <tr key={student.id} className="hover:bg-background/50 transition-colors">
-                      <td className="py-3.5 px-4 font-medium text-primary">
+                      <td className="py-3.5 px-4 font-semibold text-accent tabular-nums whitespace-nowrap">
+                        {student.studentUid || "—"}
+                      </td>
+                      <td className="py-3.5 px-3 font-medium text-primary">
                         {student.fullName}
                       </td>
                       <td className="py-3.5 px-3 text-primary tabular-nums">

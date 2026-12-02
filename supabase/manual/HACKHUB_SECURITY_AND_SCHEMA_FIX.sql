@@ -63,8 +63,11 @@ $$;
 -- ----------------------------------------------------------------------------
 
 -- 2A. Student profiles (1:1 with auth.users)
+CREATE SEQUENCE IF NOT EXISTS public.student_uid_seq START WITH 1 INCREMENT BY 1;
+
 CREATE TABLE IF NOT EXISTS public.profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  student_uid text UNIQUE,
   full_name text NOT NULL CHECK (char_length(btrim(full_name)) >= 2),
   register_number text NOT NULL CHECK (char_length(btrim(register_number)) >= 1),
   college_email text NOT NULL CHECK (char_length(btrim(college_email)) >= 3),
@@ -80,6 +83,40 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   CONSTRAINT profiles_college_email_unique UNIQUE (college_email)
 );
 
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS student_uid text;
+
+CREATE OR REPLACE FUNCTION public.generate_student_uid(p_department text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_dept_code text;
+  v_seq bigint;
+BEGIN
+  v_dept_code := CASE pg_catalog.btrim(coalesce(p_department, ''))
+    WHEN 'Biomedical Engineering' THEN 'BME'
+    WHEN 'Biotechnology' THEN 'BT'
+    ELSE 'STU'
+  END;
+  v_seq := pg_catalog.nextval('public.student_uid_seq');
+  RETURN 'HH-' || v_dept_code || '-' || pg_catalog.lpad(v_seq::text, 4, '0');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.generate_student_uid(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.generate_student_uid(text) FROM anon;
+REVOKE ALL ON FUNCTION public.generate_student_uid(text) FROM authenticated;
+
+UPDATE public.profiles
+SET student_uid = public.generate_student_uid(department)
+WHERE student_uid IS NULL OR pg_catalog.btrim(student_uid) = '';
+
+ALTER TABLE public.profiles ALTER COLUMN student_uid SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_student_uid
+  ON public.profiles (student_uid);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_register_number_ci
   ON public.profiles (lower(btrim(register_number)));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_college_email_ci
@@ -398,6 +435,7 @@ BEGIN
   NEW.register_number := pg_catalog.upper(pg_catalog.btrim(NEW.register_number));
   NEW.college_email := pg_catalog.lower(pg_catalog.btrim(NEW.college_email));
   NEW.department := pg_catalog.btrim(NEW.department);
+  NEW.student_uid := public.generate_student_uid(NEW.department);
   RETURN NEW;
 END;
 $$;
@@ -412,6 +450,9 @@ DECLARE
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id THEN
     RAISE EXCEPTION 'id cannot be modified after profile creation.';
+  END IF;
+  IF NEW.student_uid IS DISTINCT FROM OLD.student_uid THEN
+    RAISE EXCEPTION 'student_uid cannot be modified after profile creation.';
   END IF;
   IF NEW.register_number IS DISTINCT FROM OLD.register_number THEN
     RAISE EXCEPTION 'register_number cannot be modified after profile creation.';

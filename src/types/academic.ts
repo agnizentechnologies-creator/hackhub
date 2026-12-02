@@ -37,6 +37,7 @@ export type AppRole = "student" | "department-admin";
 
 export interface StudentProfile {
   id: string;
+  studentUid: string;
   fullName: string;
   registerNumber: string;
   collegeEmail: string;

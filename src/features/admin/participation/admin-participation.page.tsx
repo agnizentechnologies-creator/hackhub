@@ -72,6 +72,7 @@ export function AdminParticipationPage() {
       }
       if (!q) return true;
       return (
+        (reg.student?.studentUid.toLowerCase().includes(q) ?? false) ||
         (reg.student?.fullName.toLowerCase().includes(q) ?? false) ||
         (reg.student?.registerNumber.toLowerCase().includes(q) ?? false) ||
         (reg.student?.collegeEmail.toLowerCase().includes(q) ?? false) ||
@@ -234,6 +235,7 @@ export function AdminParticipationPage() {
                         {reg.student?.fullName ?? "Student"}
                       </p>
                       <p className="text-xs text-secondary-text tabular-nums">
+                        {reg.student?.studentUid ? `${reg.student.studentUid} · ` : ""}
                         {reg.student?.registerNumber ?? "—"} · Year {reg.academicYearSnapshot} · Sem {reg.semesterSnapshot}
                       </p>
                     </div>
@@ -300,7 +302,12 @@ export function AdminParticipationPage() {
                           </p>
                         </td>
                         <td className="py-3 px-3 font-medium text-primary tabular-nums">
-                          {reg.student?.registerNumber ?? "—"}
+                          {reg.student?.studentUid && (
+                            <p className="text-[11px] font-semibold text-accent">
+                              {reg.student.studentUid}
+                            </p>
+                          )}
+                          <span>{reg.student?.registerNumber ?? "—"}</span>
                         </td>
                         <td className="py-3 px-3 font-medium text-primary">
                           {reg.hackathon?.title ?? "Competition"}
