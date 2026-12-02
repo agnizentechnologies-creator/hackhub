@@ -22,6 +22,7 @@ export interface StudentSignupInput {
   academicYear: AcademicYear;
   semester: Semester;
   password: string;
+  captchaToken?: string;
 }
 
 export interface StudentProfileWriteInput {
@@ -168,6 +169,10 @@ function formatSupabaseAuthError(error: unknown, fallback: string): string {
     return "Too many attempts. Please wait a moment before trying again.";
   }
 
+  if (normalized.includes("captcha")) {
+    return "Security verification failed. Please complete the hCaptcha challenge and try again.";
+  }
+
   if (normalized.includes("same_password") || normalized.includes("different from the old password")) {
     return "Your new password must be different from your current password.";
   }
@@ -231,6 +236,7 @@ export async function signUpStudent(
     password: input.password,
     options: {
       emailRedirectTo: `${window.location.origin}/login`,
+      captchaToken: input.captchaToken,
       data: {
         role: "student",
         full_name: fullName,
@@ -295,11 +301,13 @@ export async function signUpStudent(
 export async function signInStudent(
   email: string,
   password: string,
+  captchaToken?: string,
 ): Promise<{ user: User; session: Session }> {
   const normalizedEmail = normalizeCollegeEmail(email);
   const { data, error } = await supabase.auth.signInWithPassword({
     email: normalizedEmail,
     password,
+    options: captchaToken ? { captchaToken } : undefined,
   });
 
   if (error) {
@@ -443,10 +451,14 @@ export async function saveStudentProfileRecord(
 /**
  * Sends a password reset email pointing to `/reset-password`.
  */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(
+  email: string,
+  captchaToken?: string,
+): Promise<void> {
   const normalizedEmail = normalizeCollegeEmail(email);
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
     redirectTo: `${window.location.origin}/reset-password`,
+    captchaToken,
   });
 
   if (error) {

@@ -13,6 +13,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  HCaptchaField,
+  type HCaptchaFieldHandle,
+} from "@/components/shared/hcaptcha-field";
 import { zodResolver } from "@/lib/zod-resolver";
 import {
   sanitizeInternalRedirect,
@@ -41,6 +45,9 @@ export function Login() {
   const location = useLocation();
   const [showPassword, setShowPassword] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = React.useState<string | null>(null);
+  const [captchaError, setCaptchaError] = React.useState<string | null>(null);
+  const captchaRef = React.useRef<HCaptchaFieldHandle | null>(null);
 
   const {
     register,
@@ -55,11 +62,17 @@ export function Login() {
 
   const onValidSubmit = async (data: LoginForm) => {
     setFormError(null);
+    setCaptchaError(null);
+    if (!captchaToken) {
+      setCaptchaError("Please complete the hCaptcha verification.");
+      return;
+    }
     try {
-      await signInStudent(data.email, data.password);
+      await signInStudent(data.email, data.password, captchaToken);
       const state = location.state as RedirectLocationState | null;
       navigate(sanitizeInternalRedirect(state?.from), { replace: true });
     } catch (err) {
+      captchaRef.current?.reset();
       setFormError(err instanceof Error ? err.message : "Unable to sign in.");
     }
   };
@@ -154,6 +167,15 @@ export function Login() {
                   }
                 />
               </div>
+
+              <HCaptchaField
+                ref={captchaRef}
+                onTokenChange={(token) => {
+                  setCaptchaToken(token);
+                  if (token) setCaptchaError(null);
+                }}
+                error={captchaError}
+              />
 
               <Button
                 type="submit"

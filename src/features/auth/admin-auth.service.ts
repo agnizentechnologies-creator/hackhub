@@ -79,6 +79,10 @@ function formatAdminAuthError(error: unknown, fallback: string): string {
     return "Too many sign-in attempts. Please wait a moment before trying again.";
   }
 
+  if (normalized.includes("captcha")) {
+    return "Security verification failed. Please complete the hCaptcha challenge and try again.";
+  }
+
   return message || fallback;
 }
 
@@ -116,11 +120,13 @@ export async function fetchAdminProfile(
 export async function signInAdmin(
   email: string,
   password: string,
+  captchaToken?: string,
 ): Promise<{ user: User; session: Session; adminProfile: AdminProfile }> {
   const normalizedEmail = email.trim().toLowerCase();
   const { data, error } = await supabase.auth.signInWithPassword({
     email: normalizedEmail,
     password,
+    options: captchaToken ? { captchaToken } : undefined,
   });
 
   if (error) {

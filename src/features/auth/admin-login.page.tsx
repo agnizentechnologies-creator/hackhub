@@ -13,6 +13,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  HCaptchaField,
+  type HCaptchaFieldHandle,
+} from "@/components/shared/hcaptcha-field";
 import { zodResolver } from "@/lib/zod-resolver";
 import {
   sanitizeInternalRedirect,
@@ -42,6 +46,9 @@ export function AdminLogin() {
   const location = useLocation();
   const [showPassword, setShowPassword] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = React.useState<string | null>(null);
+  const [captchaError, setCaptchaError] = React.useState<string | null>(null);
+  const captchaRef = React.useRef<HCaptchaFieldHandle | null>(null);
 
   const {
     register,
@@ -56,13 +63,19 @@ export function AdminLogin() {
 
   const onValidSubmit = async (data: AdminLoginForm) => {
     setFormError(null);
+    setCaptchaError(null);
+    if (!captchaToken) {
+      setCaptchaError("Please complete the hCaptcha verification.");
+      return;
+    }
     try {
-      await signInAdmin(data.email, data.password);
+      await signInAdmin(data.email, data.password, captchaToken);
       const state = location.state as RedirectLocationState | null;
       const candidate = sanitizeInternalRedirect(state?.from, "/admin");
       const target = candidate.startsWith("/admin") ? candidate : "/admin";
       navigate(target, { replace: true });
     } catch (err) {
+      captchaRef.current?.reset();
       setFormError(
         err instanceof Error ? err.message : "Unable to sign in as administrator.",
       );
@@ -163,6 +176,15 @@ export function AdminLogin() {
                   Admin accounts are provisioned by system administrators. Public signup is disabled.
                 </span>
               </div>
+
+              <HCaptchaField
+                ref={captchaRef}
+                onTokenChange={(token) => {
+                  setCaptchaToken(token);
+                  if (token) setCaptchaError(null);
+                }}
+                error={captchaError}
+              />
 
               <Button
                 type="submit"

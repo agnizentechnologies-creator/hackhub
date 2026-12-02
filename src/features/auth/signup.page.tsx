@@ -14,6 +14,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import {
+  HCaptchaField,
+  type HCaptchaFieldHandle,
+} from "@/components/shared/hcaptcha-field";
 import { DEPARTMENT_SELECT_OPTIONS, isValidDepartmentId, type DepartmentId } from "@/features/departments";
 import {
   ACADEMIC_YEARS,
@@ -101,6 +105,9 @@ export function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [confirmationEmail, setConfirmationEmail] = React.useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = React.useState<string | null>(null);
+  const [captchaError, setCaptchaError] = React.useState<string | null>(null);
+  const captchaRef = React.useRef<HCaptchaFieldHandle | null>(null);
 
   const {
     register,
@@ -148,6 +155,11 @@ export function Signup() {
 
   const onValidSubmit = async (data: SignupFormValues) => {
     setFormError(null);
+    setCaptchaError(null);
+    if (!captchaToken) {
+      setCaptchaError("Please complete the hCaptcha verification.");
+      return;
+    }
     try {
       const result = await signUpStudent({
         fullName: data.fullName,
@@ -157,6 +169,7 @@ export function Signup() {
         academicYear: data.academicYear as AcademicYear,
         semester: data.semester as Semester,
         password: data.password,
+        captchaToken,
       });
 
       if (result.requiresEmailConfirmation) {
@@ -166,6 +179,7 @@ export function Signup() {
 
       navigate("/dashboard", { replace: true });
     } catch (err) {
+      captchaRef.current?.reset();
       setFormError(
         err instanceof Error ? err.message : "Unable to create student account.",
       );
@@ -356,6 +370,15 @@ export function Signup() {
                     }
                   />
                 </div>
+
+                <HCaptchaField
+                  ref={captchaRef}
+                  onTokenChange={(token) => {
+                    setCaptchaToken(token);
+                    if (token) setCaptchaError(null);
+                  }}
+                  error={captchaError}
+                />
 
                 <Button type="submit" isLoading={isSubmitting} className="w-full">
                   {isSubmitting ? (

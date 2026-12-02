@@ -13,6 +13,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  HCaptchaField,
+  type HCaptchaFieldHandle,
+} from "@/components/shared/hcaptcha-field";
 import { zodResolver } from "@/lib/zod-resolver";
 import { requestPasswordReset } from "./student-auth.service";
 
@@ -33,6 +37,9 @@ type ForgotPasswordForm = z.infer<typeof forgotPasswordSchema>;
 export function ForgotPassword() {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [sentEmail, setSentEmail] = React.useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = React.useState<string | null>(null);
+  const [captchaError, setCaptchaError] = React.useState<string | null>(null);
+  const captchaRef = React.useRef<HCaptchaFieldHandle | null>(null);
 
   const {
     register,
@@ -47,10 +54,16 @@ export function ForgotPassword() {
 
   const onValidSubmit = async (data: ForgotPasswordForm) => {
     setFormError(null);
+    setCaptchaError(null);
+    if (!captchaToken) {
+      setCaptchaError("Please complete the hCaptcha verification.");
+      return;
+    }
     try {
-      await requestPasswordReset(data.email);
+      await requestPasswordReset(data.email, captchaToken);
       setSentEmail(data.email.trim().toLowerCase());
     } catch (err) {
+      captchaRef.current?.reset();
       setFormError(
         err instanceof Error ? err.message : "Unable to send password reset email.",
       );
@@ -123,6 +136,15 @@ export function ForgotPassword() {
                   required
                   {...register("email")}
                   error={errors.email?.message}
+                />
+
+                <HCaptchaField
+                  ref={captchaRef}
+                  onTokenChange={(token) => {
+                    setCaptchaToken(token);
+                    if (token) setCaptchaError(null);
+                  }}
+                  error={captchaError}
                 />
 
                 <Button type="submit" isLoading={isSubmitting} className="w-full">
