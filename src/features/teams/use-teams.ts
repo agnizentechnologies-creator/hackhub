@@ -1,12 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/shared/toast";
-import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
 import {
   createHackathonTeam,
   disbandTeam,
   inviteTeamMemberByRegister,
-  listDepartmentTeamsForAdmin,
   listMyTeams,
   removeTeamMember,
   renameTeam,
@@ -16,7 +14,6 @@ import {
 import type { TeamStatus } from "./types";
 
 export const MY_TEAMS_QUERY_KEY = ["teams", "mine"] as const;
-export const ADMIN_TEAMS_QUERY_KEY = ["teams", "admin-department"] as const;
 
 export function useMyTeams(enabled: boolean) {
   const { profile } = useStudentAuth();
@@ -24,15 +21,6 @@ export function useMyTeams(enabled: boolean) {
     queryKey: [...MY_TEAMS_QUERY_KEY, profile?.id ?? null],
     queryFn: listMyTeams,
     enabled: enabled && Boolean(profile?.id),
-  });
-}
-
-export function useAdminDepartmentTeams(enabled: boolean) {
-  const { adminProfile } = useAdminAuth();
-  return useQuery({
-    queryKey: [...ADMIN_TEAMS_QUERY_KEY, adminProfile?.departmentId ?? null],
-    queryFn: listDepartmentTeamsForAdmin,
-    enabled: enabled && Boolean(adminProfile?.id),
   });
 }
 

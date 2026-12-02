@@ -2,7 +2,6 @@ import * as React from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useStudentAuth } from "./student-auth-context";
-import { useAdminAuth } from "./admin-auth-context";
 
 function AuthLoadingScreen() {
   return (
@@ -92,61 +91,6 @@ export function RedirectIfStudentAuthenticated({
   if (isAuthenticated) {
     const state = location.state as RedirectLocationState | null;
     return <Navigate to={sanitizeInternalRedirect(state?.from)} replace />;
-  }
-
-  return children ? <>{children}</> : <Outlet />;
-}
-
-/**
- * Protects admin-only routes using database-backed `admin_profiles` verification.
- * - Unauthenticated users are redirected to `/admin/login`.
- * - Authenticated non-admin users (students) are denied access and redirected to `/dashboard`.
- */
-export function RequireAdminAuth({
-  children,
-}: {
-  children?: React.ReactNode;
-}) {
-  const location = useLocation();
-  const { isLoading, isAuthenticated } = useStudentAuth();
-  const { isAdminLoading, isAdminAuthenticated } = useAdminAuth();
-
-  if (isLoading || isAdminLoading) {
-    return <AuthLoadingScreen />;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
-  }
-
-  if (!isAdminAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  return children ? <>{children}</> : <Outlet />;
-}
-
-/**
- * Prevents already-authenticated administrators from returning to `/admin/login`.
- */
-export function RedirectIfAdminAuthenticated({
-  children,
-}: {
-  children?: React.ReactNode;
-}) {
-  const location = useLocation();
-  const { isLoading } = useStudentAuth();
-  const { isAdminLoading, isAdminAuthenticated } = useAdminAuth();
-
-  if (isLoading || isAdminLoading) {
-    return <AuthLoadingScreen />;
-  }
-
-  if (isAdminAuthenticated) {
-    const state = location.state as RedirectLocationState | null;
-    const candidate = sanitizeInternalRedirect(state?.from, "/admin");
-    const target = candidate.startsWith("/admin") ? candidate : "/admin";
-    return <Navigate to={target} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;

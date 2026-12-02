@@ -9,7 +9,7 @@ import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import {
   useAdminDepartmentHackathon,
   useAdminHackathonMutations,
-} from "@/features/hackathons/use-hackathons";
+} from "@/features/hackathons/use-admin-hackathons";
 import type { HackathonWriteInput } from "@/features/hackathons/types";
 import { HackathonForm } from "./components/hackathon-form";
 

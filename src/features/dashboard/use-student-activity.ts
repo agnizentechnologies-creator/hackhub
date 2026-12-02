@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
 
 export interface StudentParticipation {
   id: string;
@@ -27,54 +28,55 @@ export interface StudentActivitySummary {
   achievements: number;
 }
 
-/**
- * Fetches the signed-in student's participation records.
- * Returns an empty array until Supabase integration is connected.
- */
-async function fetchStudentParticipations(): Promise<StudentParticipation[]> {
-  return [];
+interface NotificationRow {
+  id: string;
+  title: string;
+  message: string;
+  created_at: string;
+  is_read: boolean;
 }
 
 /**
- * Fetches recent notifications for the signed-in student.
- * Returns an empty array until Supabase integration is connected.
+ * Fetches recent notifications for the signed-in student from `public.notifications`.
+ * Gracefully falls back to an empty array if policies have not been applied yet.
  */
 async function fetchStudentNotifications(): Promise<StudentNotification[]> {
-  return [];
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return [];
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, title, message, created_at, is_read")
+    .eq("recipient_id", userData.user.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (error || !data) {
+    return [];
+  }
+
+  return (data as NotificationRow[]).map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.message,
+    date: row.created_at,
+    read: Boolean(row.is_read),
+  }));
 }
 
 export function useStudentActivity(enabled: boolean) {
-  const participationsQuery = useQuery({
-    queryKey: ["student", "participations"],
-    queryFn: fetchStudentParticipations,
-    enabled,
-  });
-
   const notificationsQuery = useQuery({
     queryKey: ["student", "notifications"],
     queryFn: fetchStudentNotifications,
     enabled,
   });
 
-  const participations = participationsQuery.data ?? [];
   const notifications = notificationsQuery.data ?? [];
-
-  const summary: StudentActivitySummary = {
-    registered: participations.filter((item) => item.registrationStatus === "Registered").length,
-    participating: participations.filter(
-      (item) => item.participationStatus === "Active" || item.participationStatus === "Submitted",
-    ).length,
-    completed: participations.filter((item) => item.participationStatus === "Completed").length,
-    achievements: participations.filter((item) => Boolean(item.result)).length,
-  };
-
   const unreadCount = notifications.filter((item) => !item.read).length;
 
   return {
-    participations,
     notifications,
-    summary,
     unreadCount,
-    isLoading: participationsQuery.isLoading || notificationsQuery.isLoading,
+    isLoading: notificationsQuery.isLoading,
   };
 }

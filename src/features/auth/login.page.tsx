@@ -2,7 +2,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -180,11 +180,10 @@ export function Login() {
               </Link>
             </p>
             <Link
-              to="/admin/login"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-primary transition-colors"
+              to="/hackathons"
+              className="text-xs font-medium text-secondary-text hover:text-primary transition-colors"
             >
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              Admin Login
+              Browse hackathons
             </Link>
           </CardFooter>
         </Card>

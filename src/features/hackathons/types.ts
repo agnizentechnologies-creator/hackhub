@@ -192,3 +192,33 @@ export interface HackathonRegistrationRecord {
     status: HackathonStatus;
   } | null;
 }
+
+export interface AdminRegistrationRecord {
+  id: string;
+  studentId: string;
+  hackathonId: string;
+  registrationStatus: RegistrationStatus;
+  teamName: string | null;
+  academicYearSnapshot: number;
+  semesterSnapshot: number;
+  departmentSnapshot: string;
+  registeredAt: string;
+  updatedAt: string;
+  student: {
+    id: string;
+    fullName: string;
+    registerNumber: string;
+    collegeEmail: string;
+    department: string;
+  } | null;
+  hackathon: {
+    id: string;
+    title: string;
+    department: string;
+    registrationDeadline: string;
+    eventStartDate: string;
+    eventEndDate: string;
+    mode: CompetitionMode;
+    status: HackathonStatus;
+  } | null;
+}

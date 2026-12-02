@@ -8,7 +8,6 @@ import {
   GraduationCap,
   LogOut,
   Menu,
-  ShieldCheck,
   User,
   X,
 } from "lucide-react";
@@ -16,7 +15,6 @@ import { cn, getInitials } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { Dropdown, type DropdownItem } from "../ui/dropdown";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
-import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import { useStudentActivity } from "@/features/dashboard/use-student-activity";
 
 const PUBLIC_NAV_LINKS = [
@@ -36,8 +34,7 @@ export function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, user, profile, signOut } = useStudentAuth();
-  const { isAdminAuthenticated } = useAdminAuth();
-  const isStudentSignedIn = isAuthenticated && !isAdminAuthenticated;
+  const isStudentSignedIn = isAuthenticated;
   const { unreadCount } = useStudentActivity(isStudentSignedIn);
 
   const navLinks = isStudentSignedIn ? STUDENT_NAV_LINKS : PUBLIC_NAV_LINKS;
@@ -141,14 +138,7 @@ export function Navbar() {
 
         {/* Right: Session Controls */}
         <div className="hidden md:flex items-center gap-2 shrink-0">
-          {isAdminAuthenticated ? (
-            <Link to="/admin">
-              <Button variant="secondary" size="sm">
-                <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                Admin Panel
-              </Button>
-            </Link>
-          ) : isStudentSignedIn ? (
+          {isStudentSignedIn ? (
             <>
               <button
                 type="button"
@@ -293,16 +283,7 @@ export function Navbar() {
               </div>
 
               <div className="border-t border-border pt-3 flex flex-col gap-1">
-                {isAdminAuthenticated ? (
-                  <Link
-                    to="/admin"
-                    onClick={close}
-                    className="flex items-center justify-center gap-2 w-full px-3 py-2 text-sm font-medium rounded-md border border-border bg-background text-primary hover:bg-muted"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-accent" aria-hidden="true" />
-                    Admin Panel
-                  </Link>
-                ) : isStudentSignedIn ? (
+                {isStudentSignedIn ? (
                   <>
                     <div className="px-3 py-1.5">
                       <p className="text-sm font-medium text-primary truncate">{studentName}</p>

@@ -1,6 +1,7 @@
 import * as React from "react";
+import type { Session, User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 import { getDepartmentById, type Department } from "@/features/departments";
-import { useStudentAuth } from "./student-auth-context";
 import {
   fetchAdminProfile,
   signOutAdmin as signOutAdminSession,
@@ -9,9 +10,12 @@ import {
 } from "./admin-auth.service";
 
 export interface AdminAuthContextValue {
+  user: User | null;
+  session: Session | null;
   adminProfile: AdminProfile | null;
   adminDepartment: Department | null;
   adminRole: AdminRole | null;
+  isSessionAuthenticated: boolean;
   isAdminLoading: boolean;
   isAdminAuthenticated: boolean;
   adminError: string | null;
@@ -22,12 +26,13 @@ export interface AdminAuthContextValue {
 const AdminAuthContext = React.createContext<AdminAuthContextValue | null>(null);
 
 /**
- * Database-backed Admin Authorization Provider.
- * Reuses the single Supabase Auth session from `StudentAuthProvider` (no duplicate
- * `onAuthStateChange` listeners) and verifies admin privileges from `public.admin_profiles`.
+ * Standalone Database-backed Admin Authorization Provider.
+ * Used exclusively by the separated Admin Panel entry (`admin.html`).
  */
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
-  const { user, session, isLoading: isAuthLoading } = useStudentAuth();
+  const [session, setSession] = React.useState<Session | null>(null);
+  const [user, setUser] = React.useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = React.useState(true);
   const [adminProfile, setAdminProfile] = React.useState<AdminProfile | null>(null);
   const [loadedUserId, setLoadedUserId] = React.useState<string | null>(null);
   const [isFetchingAdmin, setIsFetchingAdmin] = React.useState(false);
@@ -56,44 +61,54 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   React.useEffect(() => {
-    if (isAuthLoading) return;
+    let active = true;
 
-    if (!session || !user) {
-      setAdminProfile(null);
-      setLoadedUserId(null);
-      setAdminError(null);
-      setIsFetchingAdmin(false);
-      return;
-    }
+    supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        if (!active) return;
+        const currentSession = data.session ?? null;
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
 
-    let cancelled = false;
-    setIsFetchingAdmin(true);
-    setAdminError(null);
-
-    fetchAdminProfile(user.id)
-      .then((loaded) => {
-        if (cancelled) return;
-        setAdminProfile(loaded);
-        setLoadedUserId(user.id);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setAdminError(
-          err instanceof Error
-            ? err.message
-            : "Unable to verify administrator authorization.",
-        );
-        setAdminProfile(null);
-        setLoadedUserId(user.id);
+        if (currentSession?.user) {
+          await loadAdminForUser(currentSession.user.id);
+        } else {
+          setAdminProfile(null);
+          setLoadedUserId(null);
+          setAdminError(null);
+        }
       })
       .finally(() => {
-        if (!cancelled) setIsFetchingAdmin(false);
+        if (active) setIsAuthLoading(false);
       });
 
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+
+      setSession(nextSession ?? null);
+      setUser(nextSession?.user ?? null);
+
+      if (event === "SIGNED_OUT" || !nextSession?.user) {
+        setAdminProfile(null);
+        setLoadedUserId(null);
+        setAdminError(null);
+        setIsFetchingAdmin(false);
+        setIsAuthLoading(false);
+        return;
+      }
+
+      void loadAdminForUser(nextSession.user.id);
+      setIsAuthLoading(false);
+    });
+
     return () => {
-      cancelled = true;
+      active = false;
+      subscription.unsubscribe();
     };
-  }, [isAuthLoading, session, user]);
+  }, [loadAdminForUser]);
 
   const refreshAdminProfile = React.useCallback(async () => {
     if (!user) return null;
@@ -102,12 +117,15 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutAdmin = React.useCallback(async () => {
     await signOutAdminSession();
+    setSession(null);
+    setUser(null);
     setAdminProfile(null);
     setLoadedUserId(null);
     setAdminError(null);
   }, []);
 
   const userId = user?.id ?? null;
+  const isSessionAuthenticated = Boolean(session && user);
   const pendingVerification =
     Boolean(session && userId) && (isFetchingAdmin || loadedUserId !== userId);
   const isAdminLoading = isAuthLoading || pendingVerification;
@@ -121,9 +139,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
   const value: AdminAuthContextValue = React.useMemo(
     () => ({
+      user,
+      session,
       adminProfile,
       adminDepartment,
       adminRole,
+      isSessionAuthenticated,
       isAdminLoading,
       isAdminAuthenticated,
       adminError,
@@ -131,9 +152,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       signOutAdmin,
     }),
     [
+      user,
+      session,
       adminProfile,
       adminDepartment,
       adminRole,
+      isSessionAuthenticated,
       isAdminLoading,
       isAdminAuthenticated,
       adminError,

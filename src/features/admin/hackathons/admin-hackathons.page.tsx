@@ -33,7 +33,7 @@ import {
 import {
   useAdminDepartmentHackathons,
   useAdminHackathonMutations,
-} from "@/features/hackathons/use-hackathons";
+} from "@/features/hackathons/use-admin-hackathons";
 import type { ColorVariant } from "@/types";
 
 const STATUS_VARIANTS: Record<HackathonStatus, ColorVariant> = {

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,8 +76,8 @@ export function AdminLogin() {
   return (
     <div className="min-h-screen bg-background flex flex-col justify-between px-4 py-8">
       <div className="mx-auto flex w-full max-w-md items-center justify-between">
-        <Link
-          to="/"
+        <a
+          href="/"
           className="flex items-center gap-2 text-primary hover:text-primary"
           aria-label="HackHub Campus home"
         >
@@ -86,7 +86,7 @@ export function AdminLogin() {
           </span>
           <span className="font-semibold tracking-tight">HackHub</span>
           <span className="text-xs font-medium text-secondary-text">Campus</span>
-        </Link>
+        </a>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
           <ShieldCheck className="w-3 h-3" aria-hidden="true" />
           Admin Control Panel
@@ -182,18 +182,18 @@ export function AdminLogin() {
           </CardContent>
 
           <CardFooter className="mt-0 border-t border-border bg-background/60 px-6 py-3.5 flex flex-row items-center justify-between">
-            <Link
-              to="/login"
+            <a
+              href="/login"
               className="text-xs font-medium text-accent hover:underline"
             >
               Student Sign In
-            </Link>
-            <Link
-              to="/"
+            </a>
+            <a
+              href="/"
               className="text-xs text-secondary-text hover:text-primary transition-colors"
             >
               Return Home
-            </Link>
+            </a>
           </CardFooter>
         </Card>
       </main>

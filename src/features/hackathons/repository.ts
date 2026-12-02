@@ -15,6 +15,7 @@ import {
   type StudentProfile,
 } from "@/types/academic";
 import type {
+  AdminRegistrationRecord,
   CompetitionMode,
   Hackathon,
   HackathonRegistrationRecord,
@@ -1059,4 +1060,135 @@ export async function cancelStudentRegistration(
   }
 
   return mapRegistrationRow(data as unknown as RegistrationRow);
+}
+
+interface AdminRegistrationJoinedStudentRow {
+  id: string;
+  full_name: string;
+  register_number: string;
+  college_email: string;
+  department: string;
+}
+
+interface AdminRegistrationJoinedHackathonRow extends RegistrationJoinedHackathonRow {
+  department: string;
+}
+
+interface AdminRegistrationRow {
+  id: string;
+  student_id: string;
+  hackathon_id: string;
+  registration_status: RegistrationStatus;
+  team_name: string | null;
+  academic_year_snapshot: number;
+  semester_snapshot: number;
+  department_snapshot: string;
+  registered_at: string;
+  updated_at: string;
+  profiles: AdminRegistrationJoinedStudentRow | AdminRegistrationJoinedStudentRow[] | null;
+  hackathons: AdminRegistrationJoinedHackathonRow | AdminRegistrationJoinedHackathonRow[] | null;
+}
+
+const ADMIN_REGISTRATION_SELECT_COLUMNS =
+  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, profiles (id, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
+
+function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRecord {
+  const joinedHackathon = Array.isArray(row.hackathons)
+    ? row.hackathons[0] ?? null
+    : row.hackathons ?? null;
+  const joinedStudent = Array.isArray(row.profiles)
+    ? row.profiles[0] ?? null
+    : row.profiles ?? null;
+  const mode: CompetitionMode =
+    joinedHackathon?.mode === "Online" ||
+    joinedHackathon?.mode === "Offline" ||
+    joinedHackathon?.mode === "Hybrid"
+      ? joinedHackathon.mode
+      : "Offline";
+
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    hackathonId: row.hackathon_id,
+    registrationStatus: row.registration_status,
+    teamName: row.team_name,
+    academicYearSnapshot: Number(row.academic_year_snapshot),
+    semesterSnapshot: Number(row.semester_snapshot),
+    departmentSnapshot: row.department_snapshot,
+    registeredAt: row.registered_at,
+    updatedAt: row.updated_at,
+    student: joinedStudent
+      ? {
+          id: joinedStudent.id,
+          fullName: joinedStudent.full_name,
+          registerNumber: joinedStudent.register_number,
+          collegeEmail: joinedStudent.college_email,
+          department: joinedStudent.department,
+        }
+      : null,
+    hackathon: joinedHackathon
+      ? {
+          id: joinedHackathon.id,
+          title: joinedHackathon.title,
+          department: joinedHackathon.department,
+          registrationDeadline: toDateOnlyString(joinedHackathon.registration_deadline),
+          eventStartDate: toDateOnlyString(joinedHackathon.event_start_date),
+          eventEndDate: toDateOnlyString(joinedHackathon.event_end_date),
+          mode,
+          status: DB_TO_UI_STATUS[joinedHackathon.status] ?? "Published",
+        }
+      : null,
+  };
+}
+
+/**
+ * Lists all hackathon registrations for the authenticated admin's department.
+ * Enforced by Supabase RLS (`admin_profiles.department = hackathons.department`).
+ */
+export async function listDepartmentRegistrationsForAdmin(
+  actor: AdminAccessContext,
+): Promise<AdminRegistrationRecord[]> {
+  const departmentName = assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("registrations")
+    .select(ADMIN_REGISTRATION_SELECT_COLUMNS)
+    .eq("hackathons.department", departmentName)
+    .order("registered_at", { ascending: false });
+
+  if (error) {
+    logDevSupabaseError("listDepartmentRegistrationsForAdmin", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to load department registrations."),
+    );
+  }
+
+  return ((data ?? []) as unknown as AdminRegistrationRow[]).map(mapAdminRegistrationRow);
+}
+
+/**
+ * Updates a student's registration status within the admin's department.
+ */
+export async function updateDepartmentRegistrationStatus(
+  actor: AdminAccessContext,
+  registrationId: string,
+  nextStatus: RegistrationStatus,
+): Promise<AdminRegistrationRecord> {
+  assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("registrations")
+    .update({ registration_status: nextStatus })
+    .eq("id", registrationId)
+    .select(ADMIN_REGISTRATION_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("updateDepartmentRegistrationStatus", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to update registration status."),
+    );
+  }
+
+  return mapAdminRegistrationRow(data as unknown as AdminRegistrationRow);
 }

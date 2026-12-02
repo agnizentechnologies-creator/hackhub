@@ -12,7 +12,7 @@ import {
   YEAR_SEMESTERS,
   type AcademicYear,
 } from "@/types/academic";
-import { useAdminDepartmentStudents } from "@/features/hackathons/use-hackathons";
+import { useAdminDepartmentStudents } from "@/features/hackathons/use-admin-hackathons";
 
 /**
  * Department-scoped Student Management page (`/admin/students`).

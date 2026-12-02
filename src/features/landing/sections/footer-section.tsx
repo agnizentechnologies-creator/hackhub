@@ -5,7 +5,7 @@ export function FooterSection() {
   return (
     <footer className="border-t border-[#1E293B] bg-[#0B0F19] text-[#E2E8F0]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-10 sm:pt-16 sm:pb-12">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:gap-12 mb-12">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:gap-12 mb-12">
           <div className="col-span-2 sm:col-span-1 space-y-3.5">
             <Link to="/" className="inline-flex items-center gap-2.5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#DB2777] to-[#7C3AED] text-xs font-bold text-white">
@@ -69,22 +69,6 @@ export function FooterSection() {
                   className="text-sm text-[#CBD5E1] hover:text-[#F472B6] transition-colors"
                 >
                   Create Account
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-xs font-semibold text-[#F472B6] mb-4 uppercase tracking-wider">
-              Administration
-            </h4>
-            <ul className="space-y-3">
-              <li>
-                <Link
-                  to="/admin/login"
-                  className="text-sm text-[#CBD5E1] hover:text-[#F472B6] transition-colors"
-                >
-                  Admin Access
                 </Link>
               </li>
             </ul>

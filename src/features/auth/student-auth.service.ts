@@ -266,32 +266,18 @@ export async function signUpStudent(
   if (data.session) {
     profile = await fetchStudentProfile(data.user.id);
     if (!profile) {
-      const { data: inserted, error: insertError } = await supabase
-        .from("profiles")
-        .insert({
-          id: data.user.id,
-          full_name: fullName,
-          register_number: normalizedReg,
-          college_email: normalizedEmail,
-          department: dept.name,
-          academic_year: academicYearNum,
-          semester: semesterNum,
-        })
-        .select(
-          "id, full_name, register_number, college_email, department, academic_year, semester, created_at, updated_at",
-        )
-        .single();
-
-      if (insertError) {
-        throw new Error(
-          formatSupabaseAuthError(
-            insertError,
-            "Account created, but failed to save student profile.",
-          ),
-        );
-      }
-
-      profile = mapProfileRowToStudentProfile(inserted as ProfileRow);
+      profile = await saveStudentProfileRecord(
+        data.user.id,
+        {
+          fullName,
+          registerNumber: normalizedReg,
+          collegeEmail: normalizedEmail,
+          departmentId: dept.id,
+          academicYear: input.academicYear,
+          semester: input.semester,
+        },
+        "create",
+      );
     }
   }
 
@@ -388,6 +374,42 @@ export async function saveStudentProfileRecord(
 
   const normalizedReg = normalizeRegisterNumber(input.registerNumber);
   const normalizedEmail = normalizeCollegeEmail(input.collegeEmail);
+
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "create_own_student_profile",
+    {
+      p_full_name: fullName,
+      p_register_number: normalizedReg,
+      p_department: dept.name,
+      p_academic_year: academicYearNum,
+      p_semester: semesterNum,
+    },
+  );
+
+  if (!rpcError && rpcData) {
+    const mapped = mapProfileRowToStudentProfile(rpcData as ProfileRow);
+    if (!mapped) {
+      throw new Error("Saved profile contains invalid academic details.");
+    }
+    return mapped;
+  }
+
+  // Fallback for environments where `create_own_student_profile` RPC has not been applied yet
+  const rpcMessage =
+    rpcError && typeof rpcError.message === "string"
+      ? rpcError.message.toLowerCase()
+      : "";
+  const isMissingRpc =
+    rpcError?.code === "PGRST202" ||
+    rpcError?.code === "42883" ||
+    rpcMessage.includes("could not find the function") ||
+    rpcMessage.includes("does not exist");
+
+  if (rpcError && !isMissingRpc) {
+    throw new Error(
+      formatSupabaseAuthError(rpcError, "Unable to save student profile."),
+    );
+  }
 
   const { data, error } = await supabase
     .from("profiles")

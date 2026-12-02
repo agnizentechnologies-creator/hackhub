@@ -16,8 +16,9 @@ import { formatShortDate } from "@/lib/utils";
 import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import {
   useAdminDepartmentHackathons,
+  useAdminDepartmentRegistrations,
   useAdminDepartmentStudents,
-} from "@/features/hackathons/use-hackathons";
+} from "@/features/hackathons/use-admin-hackathons";
 import { AdminMetricGrid, type AdminMetricItem } from "./components/admin-metric-grid";
 import { AdminQuickActions } from "./components/admin-quick-actions";
 
@@ -33,9 +34,16 @@ export function AdminDashboardPage() {
     error: hackathonsError,
   } = useAdminDepartmentHackathons();
   const { data: students = [] } = useAdminDepartmentStudents();
+  const { data: registrations = [] } = useAdminDepartmentRegistrations();
 
   const publishedHackathons = hackathons.filter((h) => h.status === "Published");
   const draftHackathons = hackathons.filter((h) => h.status === "Draft");
+  const activeRegistrations = registrations.filter(
+    (r) => r.registrationStatus !== "cancelled",
+  );
+  const completedRegistrations = registrations.filter(
+    (r) => r.registrationStatus === "completed",
+  );
 
   const metrics: readonly AdminMetricItem[] = [
     {
@@ -63,8 +71,11 @@ export function AdminDashboardPage() {
     {
       id: "total-registrations",
       label: "Total Registrations",
-      value: 0,
-      caption: "No registration records",
+      value: activeRegistrations.length,
+      caption:
+        registrations.length === 0
+          ? "No registration records"
+          : `${completedRegistrations.length} completed · ${registrations.length} total`,
       icon: ClipboardCheck,
       tone: "violet",
     },
@@ -124,18 +135,49 @@ export function AdminDashboardPage() {
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-violet-600" aria-hidden="true" />
               <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Recent Activity
+                Recent Registrations
               </h2>
             </div>
-            <span className="text-[11px] font-medium text-secondary-text">Department log</span>
+            <Link
+              to="/admin/participation"
+              className="text-xs font-medium text-accent hover:underline"
+            >
+              View all
+            </Link>
           </div>
-          <EmptyState
-            className="py-6"
-            icon={Activity}
-            tone="violet"
-            title="No recent activity"
-            description="Administrative audit events will appear here once backend activity logging is connected."
-          />
+          {registrations.length === 0 ? (
+            <EmptyState
+              className="py-6"
+              icon={Activity}
+              tone="violet"
+              title="No recent registrations"
+              description={`New student registrations for ${adminDepartment?.name ?? "department"} competitions will appear here.`}
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {registrations.slice(0, 5).map((reg) => (
+                <li
+                  key={reg.id}
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-background/50"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-primary truncate">
+                      {reg.student?.fullName ?? "Student"}{" "}
+                      <span className="text-secondary-text font-normal tabular-nums">
+                        ({reg.student?.registerNumber ?? "—"})
+                      </span>
+                    </p>
+                    <p className="text-secondary-text truncate">
+                      {reg.hackathon?.title ?? "Competition"} · {reg.registrationStatus}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-medium text-primary tabular-nums">
+                    {formatShortDate(reg.registeredAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <Card padding="none" className="overflow-hidden">
