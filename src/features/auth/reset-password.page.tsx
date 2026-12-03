@@ -89,7 +89,7 @@ export function ResetPassword() {
       <div className="w-full max-w-[440px]">
         <Card padding="none" className="overflow-hidden">
           <CardHeader className="px-6 pt-7 pb-5 sm:px-8 sm:pt-8 border-b border-border bg-surface">
-            <div className="inline-flex w-fit items-center gap-1.5 rounded border border-[#C6D8EA] bg-accent-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent mb-2">
+            <div className="inline-flex w-fit items-center gap-1.5 rounded border border-[#D6B4AA] bg-accent-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent mb-2">
               <KeyRound className="w-3 h-3" aria-hidden="true" />
               Set New Password
             </div>

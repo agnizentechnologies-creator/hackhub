@@ -29,9 +29,9 @@ export function LandingPage() {
       <Navbar />
       <main>
         <HeroSection />
-        <FeaturesSection />
         <HowItWorksSection />
         <HackathonPreviewSection />
+        <FeaturesSection />
         <CTASection />
         <FooterSection />
       </main>

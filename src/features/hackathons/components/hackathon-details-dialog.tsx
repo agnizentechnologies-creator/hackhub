@@ -164,20 +164,20 @@ export function HackathonDetailsDialog({
     >
       <div className="divide-y divide-border">
         {/* 1. Event Header */}
-        <div className="bg-[#14181F] text-[#F4F4F5] p-5 sm:px-7 sm:py-6 pr-14 space-y-4">
+        <div className="bg-[#231F20] text-[#FBF8F1] p-5 sm:px-7 sm:py-6 pr-14 space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {department && (
-              <span className="inline-flex items-center rounded bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-white">
+              <span className="inline-flex items-center rounded bg-accent px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white">
                 {department.name}
               </span>
             )}
             {category && (
-              <span className="inline-flex items-center rounded border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white">
+              <span className="inline-flex items-center rounded border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-white">
                 {category}
               </span>
             )}
             {showCompetitionType && (
-              <span className="inline-flex items-center rounded border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[#D4D4D8]">
+              <span className="inline-flex items-center rounded border border-white/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#D4C8B4]">
                 {competitionType}
               </span>
             )}
@@ -190,8 +190,8 @@ export function HackathonDetailsDialog({
             >
               {title}
             </h2>
-            <p className="text-xs sm:text-sm text-[#D4D4D8] break-words">
-              Organized by <span className="font-semibold text-white">{organizer}</span>
+            <p className="text-xs sm:text-sm text-[#CFC5B2] break-words">
+              Organized by <span className="font-semibold text-[#FBF8F1]">{organizer}</span>
             </p>
           </div>
 
@@ -220,7 +220,7 @@ export function HackathonDetailsDialog({
                 aria-label={isSaved ? "Remove bookmark" : "Save hackathon"}
                 aria-pressed={isSaved}
                 className={cn(
-                  "inline-flex min-h-[34px] items-center gap-1.5 rounded-md border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
+                  "inline-flex min-h-[34px] items-center gap-1.5 rounded border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
                   isSaved
                     ? "border-accent bg-accent text-white"
                     : "border-white/20 bg-white/10 text-white hover:bg-white/20",
@@ -239,7 +239,7 @@ export function HackathonDetailsDialog({
         {/* 2. Hackathon Overview */}
         <section className="p-5 sm:px-7 sm:py-6 space-y-2.5 bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+            <h3 className="font-mono text-[11px] font-medium uppercase tracking-widest text-accent">
               Overview
             </h3>
             <span className="text-xs text-secondary-text">

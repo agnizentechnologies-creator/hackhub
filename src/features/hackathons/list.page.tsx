@@ -318,9 +318,9 @@ export function HackathonsList() {
                 onClick={() => setSavedOnly((prev) => !prev)}
                 aria-pressed={savedOnly}
                 className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer",
+                  "inline-flex h-9 items-center gap-1.5 rounded border px-3 text-xs font-medium transition-colors cursor-pointer",
                   savedOnly
-                    ? "border-[#C6D8EA] bg-accent-tint text-accent font-semibold"
+                    ? "border-[#D6B4AA] bg-accent-tint text-accent font-semibold"
                     : "border-border bg-background/70 text-secondary-text hover:text-primary",
                 )}
               >
@@ -359,7 +359,7 @@ export function HackathonsList() {
             type="button"
             onClick={() => updateUrlParam("category", "all")}
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+              "shrink-0 whitespace-nowrap rounded border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
               filters.category === "all"
                 ? "border-primary bg-primary text-white"
                 : "border-border bg-surface text-secondary-text hover:border-primary/25 hover:text-primary",
@@ -378,7 +378,7 @@ export function HackathonsList() {
                 }
                 aria-pressed={isSelected}
                 className={cn(
-                  "shrink-0 whitespace-nowrap rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  "shrink-0 whitespace-nowrap rounded border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                   isSelected
                     ? "border-accent bg-accent text-white"
                     : "border-border bg-surface text-secondary-text hover:border-accent/40 hover:bg-accent-tint hover:text-accent",
@@ -519,8 +519,8 @@ export function HackathonsList() {
                 className={cn(
                   "mx-auto flex h-10 w-10 items-center justify-center rounded-xl border",
                   hasAnyActiveFilter
-                    ? "border-amber-200 bg-amber-50 text-amber-600"
-                    : "border-[#C6D8EA] bg-accent-tint text-accent",
+                    ? "border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]"
+                    : "border-[#D6B4AA] bg-accent-tint text-accent",
                 )}
               >
                 <Compass className="w-5 h-5" aria-hidden="true" />

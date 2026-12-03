@@ -64,7 +64,7 @@ export function AdminSidebar({
               "relative flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium transition-colors",
               isCollapsed && "justify-center px-2",
               active
-                ? "bg-accent-tint text-accent font-semibold"
+                ? "bg-accent-tint text-accent font-semibold border border-[#D6B4AA]"
                 : "text-secondary-text hover:bg-muted hover:text-primary",
             )}
           >
@@ -87,7 +87,7 @@ export function AdminSidebar({
           isCollapsed && "justify-center",
         )}
       >
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#C6D8EA] bg-accent-tint font-mono text-[11px] font-semibold text-accent">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[#D6B4AA] bg-accent-tint font-mono text-[11px] font-semibold text-accent">
           {initials}
         </span>
         {!isCollapsed && (
@@ -122,7 +122,7 @@ export function AdminSidebar({
               to="/admin"
               className="flex items-center gap-2 min-w-0 text-primary hover:text-primary"
             >
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-white">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary text-white">
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
               <div className="min-w-0 leading-tight">

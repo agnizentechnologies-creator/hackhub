@@ -5,23 +5,23 @@ const QUICK_ACTIONS = [
   {
     id: "create-hackathon",
     label: "Create Hackathon",
-    description: "Set up a new campus competition",
+    description: "Publish or draft a new competition",
     href: "/admin/hackathons/new",
     icon: PlusCircle,
-    iconClass: "border border-[#C6D8EA] bg-accent-tint text-accent",
+    iconClass: "border border-[#D6B4AA] bg-accent-tint text-accent",
   },
   {
     id: "manage-hackathons",
     label: "Manage Hackathons",
-    description: "Review competition statuses and schedules",
+    description: "Update schedules and open status",
     href: "/admin/hackathons",
     icon: Trophy,
-    iconClass: "border border-amber-200 bg-amber-50 text-amber-700",
+    iconClass: "border border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]",
   },
   {
     id: "view-students",
-    label: "View Students",
-    description: "Inspect student academic directory",
+    label: "Student Directory",
+    description: "Inspect roster and export Excel",
     href: "/admin/students",
     icon: Users,
     iconClass: "border border-border bg-muted text-primary",
@@ -29,36 +29,41 @@ const QUICK_ACTIONS = [
   {
     id: "view-participation",
     label: "Participation & Excel",
-    description: "Monitor registrations and download rosters",
+    description: "Download registered details (.xlsx)",
     href: "/admin/participation",
     icon: ClipboardCheck,
-    iconClass: "border border-emerald-200 bg-emerald-50 text-emerald-700",
+    iconClass: "border border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",
   },
 ] as const;
 
 /**
- * Administrative shortcut bar linking to core management sections.
+ * Compact vertical stack of administrative shortcuts for the rearranged Admin Overview.
  */
 export function AdminQuickActions() {
   return (
-    <section aria-labelledby="admin-quick-actions-heading" className="space-y-3">
-      <h2
-        id="admin-quick-actions-heading"
-        className="font-mono text-xs font-medium uppercase tracking-wider text-secondary-text"
-      >
-        Quick Actions
-      </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section
+      aria-labelledby="admin-quick-actions-heading"
+      className="rounded-lg border border-border bg-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] overflow-hidden h-full flex flex-col"
+    >
+      <div className="border-b border-border bg-muted/45 px-4 py-2.5">
+        <h2
+          id="admin-quick-actions-heading"
+          className="font-mono text-xs font-medium uppercase tracking-wider text-primary"
+        >
+          Quick Actions
+        </h2>
+      </div>
+      <div className="divide-y divide-dashed divide-border flex-1">
         {QUICK_ACTIONS.map((action) => {
           const Icon = action.icon;
           return (
             <Link
               key={action.id}
               to={action.href}
-              className="group rounded-lg border border-border bg-surface px-3.5 py-3 hover:border-accent/50 hover:bg-muted/25 transition-all duration-150 flex items-center justify-between gap-3"
+              className="group px-4 py-3 hover:bg-muted/35 transition-colors flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${action.iconClass}`}>
+                <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded ${action.iconClass}`}>
                   <Icon className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">

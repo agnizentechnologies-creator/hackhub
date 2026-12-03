@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Compass,
+  Download,
   GraduationCap,
   Layers,
   Pencil,
@@ -20,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/shared/toast";
 import { cn, formatShortDate } from "@/lib/utils";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
 import { HackathonCard } from "@/features/hackathons/components/hackathon-card";
@@ -36,21 +38,21 @@ import {
   useToggleSavedHackathonMutation,
 } from "@/features/hackathons/use-hackathons";
 import { TeamManagementSection } from "@/features/teams/components/team-management-section";
+import { useMyTeams } from "@/features/teams/use-teams";
 import { StudentProfileSetup } from "./components/student-profile-setup";
+import { StudentRegistrationExportModal } from "./components/student-registration-export-modal";
 import { useStudentActivity } from "./use-student-activity";
 
 /**
- * Authenticated Student Dashboard.
- * Layout order:
- * 1. Compact welcome section
- * 2. Student academic overview
- * 3. Activity metrics
- * 4. Two-column workspace: Discover Hackathons & My Participation | Recent Notifications & Student Profile
+ * Authenticated Student Dashboard (Vintage Editorial Dossier & Workspace Layout).
+ * Left column: Student Profile dossier -> Saved Hackathons -> Notifications.
+ * Right main column: Discover Hackathons -> My Registrations (with Excel export) -> My Teams.
  */
 export function StudentDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { toast } = useToast();
   const {
     user,
     profile,
@@ -88,10 +90,14 @@ export function StudentDashboard() {
     error: registrationsError,
     refetch: refetchRegistrations,
   } = useStudentRegistrations();
+  const { data: myTeams = [] } = useMyTeams(
+    Boolean(isAuthenticated && isProfileComplete && profile?.id),
+  );
   const { registerMutation, cancelMutation } = useStudentRegistrationMutations();
 
   const [quickSearch, setQuickSearch] = React.useState("");
   const [selectedHackathon, setSelectedHackathon] = React.useState<Hackathon | null>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
 
   const savedHackathonsList = React.useMemo(
     () => hackathons.filter((item) => savedIds.has(item.id)),
@@ -127,7 +133,7 @@ export function StudentDashboard() {
 
   if (profileError && !profile) {
     return (
-      <Card padding="lg" className="mx-auto max-w-lg my-8 text-center space-y-2 border-rose-200 bg-rose-50/50">
+      <Card padding="lg" className="mx-auto max-w-lg my-8 text-center space-y-2 border-danger/30 bg-[#FAEDED]">
         <h2 className="text-sm font-semibold text-primary">
           Unable to load your student profile
         </h2>
@@ -180,7 +186,7 @@ export function StudentDashboard() {
         (r) => r.registrationStatus === "registered",
       ).length,
       icon: CalendarCheck,
-      iconClass: "bg-accent-tint text-accent border-[#C6D8EA]",
+      iconClass: "bg-accent-tint text-accent border-[#D6B4AA]",
     },
     {
       label: "Pending / Waitlist",
@@ -198,27 +204,27 @@ export function StudentDashboard() {
         (r) => r.registrationStatus === "completed",
       ).length,
       icon: CheckCircle2,
-      iconClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      iconClass: "bg-[#EAF3EC] text-[#224B2D] border-[#A9CBB2]",
     },
     {
       label: "Saved",
       value: savedIds.size,
       icon: Bookmark,
-      iconClass: "bg-amber-50 text-amber-700 border-amber-200",
+      iconClass: "bg-[#FBF2E3] text-[#7D4E17] border-[#DFC295]",
     },
   ];
 
   return (
     <section className="space-y-7 pb-12">
-      {/* 1. Welcome & Academic Overview */}
-      <header className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
+      {/* 1. Vintage Bulletin Masthead */}
+      <header className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-end sm:justify-between border-b-2 border-primary/80 pb-5">
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
-              Student Workspace
+            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-accent">
+              Student Registry
             </span>
             {profile.studentUid && (
-              <span className="rounded border border-[#C6D8EA] bg-accent-tint px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+              <span className="rounded border border-[#D6B4AA] bg-accent-tint px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
                 {profile.studentUid}
               </span>
             )}
@@ -263,43 +269,43 @@ export function StudentDashboard() {
         className="flex items-center gap-1.5 overflow-x-auto pb-1"
       >
         {[
+          { href: "#profile", label: "Student Dossier" },
+          { href: "#discover", label: "Discover" },
           { href: "#participation", label: "My Registrations" },
           { href: "#teams", label: "My Teams" },
           { href: "#saved", label: "Saved" },
-          { href: "#discover", label: "Discover" },
           { href: "#notifications", label: "Notifications" },
-          { href: "#profile", label: "Profile" },
         ].map((item) => (
           <a
             key={item.href}
             href={item.href}
-            className="inline-flex items-center rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-secondary-text hover:border-accent/50 hover:text-primary transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center rounded border border-border bg-surface px-3 py-1.5 font-mono text-[11px] font-medium text-secondary-text hover:border-accent/50 hover:text-primary transition-colors whitespace-nowrap shrink-0"
           >
             {item.label}
           </a>
         ))}
       </nav>
 
-      {/* 2. Activity Statistics */}
+      {/* 2. Activity Ledger Strip */}
       <section aria-label="Activity summary" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {activityMetrics.map((metric) => {
           const Icon = metric.icon;
           return (
             <div
               key={metric.label}
-              className="rounded-lg border border-border bg-surface p-4 flex items-center justify-between gap-3 hover:border-primary/25 transition-colors"
+              className="rounded-lg border border-border bg-surface p-4 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] flex items-center justify-between gap-3 hover:border-primary/35 transition-colors"
             >
               <div className="min-w-0">
                 <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-secondary-text truncate">
                   {metric.label}
                 </p>
-                <p className="mt-1.5 text-2xl sm:text-3xl font-bold text-primary tabular-nums leading-none tracking-tight">
+                <p className="mt-1.5 font-serif text-3xl font-medium text-primary tabular-nums leading-none">
                   {metric.value}
                 </p>
               </div>
               <span
                 className={cn(
-                  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border",
+                  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border",
                   metric.iconClass,
                 )}
               >
@@ -310,216 +316,114 @@ export function StudentDashboard() {
         })}
       </section>
 
-      {/* Main Two-Column Student Workspace */}
+      {/* 3. Rearranged Two-Column Workspace: Left Dossier Rail (4) + Right Action Workspace (8) */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-        {/* Primary Column: My Registrations -> My Teams -> Saved Hackathons -> Discover */}
-        <div className="space-y-8 lg:col-span-8 min-w-0">
-          {/* 3. My Registrations */}
-          <Card id="participation" padding="none" className="overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+        {/* Left Dossier Rail: Student Profile -> Saved Hackathons -> Recent Notifications */}
+        <aside className="space-y-6 lg:col-span-4 min-w-0 order-2 lg:order-1">
+          {/* Student Dossier Card */}
+          <Card id="profile" padding="none" className="overflow-hidden border-primary/40">
+            <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-4 py-3">
               <div className="flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-accent" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-primary">
-                  My Registrations
+                <User className="w-4 h-4 text-accent" aria-hidden="true" />
+                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+                  Student Dossier
                 </h2>
               </div>
-              <span className="text-xs text-secondary-text tabular-nums">
-                {registrations.length} {registrations.length === 1 ? "entry" : "entries"}
-              </span>
+              <button
+                type="button"
+                onClick={openProfileEditor}
+                className="text-xs font-medium text-accent hover:underline rounded cursor-pointer"
+              >
+                Edit
+              </button>
             </div>
 
-            {isRegistrationsLoading ? (
-              <div className="p-5 space-y-2.5">
-                {[0, 1].map((idx) => (
-                  <div
-                    key={idx}
-                    className="h-10 rounded-md bg-background/70 animate-pulse"
-                  />
-                ))}
+            <div className="divide-y divide-dashed divide-border text-xs">
+              <div className="px-4 py-3 space-y-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
+                  Identity
+                </p>
+                <dl className="space-y-1.5">
+                  {profile.studentUid && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-secondary-text">Student ID</dt>
+                      <dd className="font-mono font-semibold text-accent text-right tabular-nums">
+                        {profile.studentUid}
+                      </dd>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary-text">Full Name</dt>
+                    <dd className="font-medium text-primary text-right">{profile.fullName}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary-text">Register No.</dt>
+                    <dd className="font-mono font-medium text-primary text-right tabular-nums">
+                      {profile.registerNumber}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-            ) : isRegistrationsError ? (
-              <div className="p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
-                <span>
-                  {registrationsError instanceof Error
-                    ? registrationsError.message
-                    : "Unable to load your registrations."}
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => refetchRegistrations()}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Retry
-                </Button>
-              </div>
-            ) : registrations.length > 0 ? (
-              <>
-                {/* Mobile Stacked List */}
-                <ul className="divide-y divide-border sm:hidden">
-                  {registrations.map((entry) => {
-                    const matchedHackathon = hackathonsById.get(entry.hackathonId);
-                    return (
-                      <li key={entry.id} className="p-4 space-y-2 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-semibold text-primary leading-snug">
-                            {entry.hackathon?.title ?? "Competition"}
-                          </p>
-                          <Badge
-                            variant={
-                              entry.registrationStatus === "registered"
-                                ? "success"
-                                : entry.registrationStatus === "cancelled"
-                                ? "danger"
-                                : entry.registrationStatus === "completed"
-                                ? "primary"
-                                : "warning"
-                            }
-                          >
-                            {entry.registrationStatus}
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-secondary-text">
-                          <span>Team: {entry.teamName ?? "Solo"}</span>
-                          <span>Registered {formatShortDate(entry.registeredAt)}</span>
-                          {entry.hackathon?.registrationDeadline && (
-                            <span>Due {formatShortDate(entry.hackathon.registrationDeadline)}</span>
-                          )}
-                        </div>
-                        {matchedHackathon && (
-                          <div className="pt-1">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="w-full"
-                              onClick={() => setSelectedHackathon(matchedHackathon)}
-                            >
-                              Manage Registration
-                            </Button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
 
-                {/* Desktop Table */}
-                <div className="hidden sm:block overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-border bg-background/60 text-secondary-text">
-                        <th className="py-2.5 px-5 font-medium">Competition</th>
-                        <th className="py-2.5 px-3 font-medium">Status</th>
-                        <th className="py-2.5 px-3 font-medium">Team</th>
-                        <th className="py-2.5 px-3 font-medium">Deadline</th>
-                        <th className="py-2.5 px-3 font-medium">Registered</th>
-                        <th className="py-2.5 px-5 font-medium text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {registrations.map((entry) => {
-                        const matchedHackathon = hackathonsById.get(entry.hackathonId);
-                        return (
-                          <tr key={entry.id} className="hover:bg-background/60 transition-colors">
-                            <td className="py-3 px-5 font-medium text-primary">
-                              {entry.hackathon?.title ?? "Competition"}
-                            </td>
-                            <td className="py-3 px-3">
-                              <Badge
-                                variant={
-                                  entry.registrationStatus === "registered"
-                                    ? "success"
-                                    : entry.registrationStatus === "cancelled"
-                                    ? "danger"
-                                    : entry.registrationStatus === "completed"
-                                    ? "primary"
-                                    : "warning"
-                                }
-                              >
-                                {entry.registrationStatus}
-                              </Badge>
-                            </td>
-                            <td className="py-3 px-3 text-secondary-text">
-                              {entry.teamName ?? "Solo"}
-                            </td>
-                            <td className="py-3 px-3 text-secondary-text tabular-nums">
-                              {entry.hackathon?.registrationDeadline
-                                ? formatShortDate(entry.hackathon.registrationDeadline)
-                                : "—"}
-                            </td>
-                            <td className="py-3 px-3 text-secondary-text tabular-nums">
-                              {formatShortDate(entry.registeredAt)}
-                            </td>
-                            <td className="py-3 px-5 text-right">
-                              {matchedHackathon ? (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => setSelectedHackathon(matchedHackathon)}
-                                >
-                                  Manage
-                                </Button>
-                              ) : (
-                                <span className="text-secondary-text">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : (
-              <div className="p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-dashed border-border bg-background/60 px-4 py-5">
-                  <p className="text-sm text-secondary-text">
-                    You have not registered for any hackathons yet.
-                  </p>
-                  <Link to="/hackathons" className="shrink-0">
-                    <Button type="button" variant="secondary" size="sm">
-                      Explore Hackathons
-                    </Button>
-                  </Link>
-                </div>
+              <div className="px-4 py-3 space-y-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
+                  Academic
+                </p>
+                <dl className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary-text">Department</dt>
+                    <dd className="font-medium text-primary text-right">{profile.department}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary-text">Year &amp; Semester</dt>
+                    <dd className="font-medium text-primary text-right">
+                      {profile.academicYear} · {profile.semester}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-            )}
+
+              <div className="px-4 py-3 space-y-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
+                  Contact
+                </p>
+                <dl className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary-text">College Email</dt>
+                    <dd className="text-primary text-right truncate max-w-[180px]">
+                      {profile.collegeEmail}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
           </Card>
 
-          {/* 4. My Teams */}
-          <TeamManagementSection
-            studentId={profile.id}
-            eligibleHackathons={hackathons}
-          />
-
-          {/* 5. Saved Hackathons (Compact Grid Layout) */}
-          <section id="saved" className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
+          {/* Saved Hackathons Compact Stack */}
+          <Card id="saved" padding="none" className="overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-4 py-3">
               <div className="flex items-center gap-2">
                 <Bookmark className="w-4 h-4 text-accent" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-primary">
+                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
                   Saved Hackathons
                 </h2>
               </div>
-              <span className="text-xs text-secondary-text tabular-nums">
+              <span className="font-mono text-[11px] text-secondary-text tabular-nums">
                 {savedHackathonsList.length} saved
               </span>
             </div>
 
             {isSavedLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-4 space-y-2.5">
                 {[0, 1].map((idx) => (
                   <div
                     key={idx}
-                    className="h-24 rounded-xl border border-border bg-surface animate-pulse"
+                    className="h-20 rounded-md border border-border bg-background/70 animate-pulse"
                   />
                 ))}
               </div>
             ) : isSavedError ? (
-              <div className="rounded-xl border border-border bg-surface p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
+              <div className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
                 <span>Unable to load saved hackathons.</span>
                 <Button
                   type="button"
@@ -532,21 +436,18 @@ export function StudentDashboard() {
                 </Button>
               </div>
             ) : savedHackathonsList.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <ul className="divide-y divide-dashed divide-border">
                 {savedHackathonsList.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-surface p-4 hover:border-primary/30 transition-colors"
-                  >
-                    <div className="min-w-0 space-y-1">
+                  <li key={item.id} className="p-4 space-y-2.5">
+                    <div className="min-w-0 space-y-0.5">
                       <p className="text-sm font-semibold text-primary truncate">
                         {item.title}
                       </p>
-                      <p className="text-xs text-secondary-text">
+                      <p className="font-mono text-[11px] text-secondary-text">
                         Due {formatShortDate(item.registrationDeadline)} · {item.mode}
                       </p>
                     </div>
-                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-border/60">
+                    <div className="flex items-center justify-end gap-2">
                       <Button
                         type="button"
                         variant="ghost"
@@ -562,41 +463,104 @@ export function StudentDashboard() {
                         size="sm"
                         onClick={() => setSelectedHackathon(item)}
                       >
-                        View Details
+                        Details
                       </Button>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <p className="rounded-xl border border-dashed border-border bg-surface/60 px-4 py-6 text-xs text-secondary-text text-center">
-                Bookmark competitions while browsing to keep track of deadlines here.
-              </p>
+              <div className="p-4">
+                <p className="rounded border border-dashed border-border bg-background/60 px-3.5 py-5 text-xs text-secondary-text text-center">
+                  Bookmark competitions while browsing to track deadlines here.
+                </p>
+              </div>
             )}
-          </section>
+          </Card>
 
-          {/* 6. Discover Hackathons */}
+          {/* Recent Notifications */}
+          <Card id="notifications" padding="none" className="overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-warning" aria-hidden="true" />
+                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+                  Recent Notices
+                </h2>
+              </div>
+              {unreadCount > 0 && (
+                <Badge variant="primary">{unreadCount} unread</Badge>
+              )}
+            </div>
+
+            {notifications.length > 0 ? (
+              <ul className="divide-y divide-dashed divide-border">
+                {notifications.map((note) => (
+                  <li
+                    key={note.id}
+                    className={cn(
+                      "px-4 py-3 space-y-1 transition-colors",
+                      !note.read && "bg-accent-tint/50",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p
+                        className={cn(
+                          "text-xs text-primary",
+                          !note.read ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {note.title}
+                      </p>
+                      {!note.read && (
+                        <span
+                          className="mt-1 h-2 w-2 rounded-full bg-accent shrink-0"
+                          aria-label="Unread"
+                        />
+                      )}
+                    </div>
+                    <p className="text-xs text-secondary-text leading-relaxed">
+                      {note.description}
+                    </p>
+                    <p className="font-mono text-[11px] text-secondary-text">
+                      {formatShortDate(note.date)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="p-4">
+                <p className="rounded border border-dashed border-border bg-background/60 px-3.5 py-5 text-xs text-secondary-text text-center">
+                  You&apos;re all caught up.
+                </p>
+              </div>
+            )}
+          </Card>
+        </aside>
+
+        {/* Right Action Workspace: Discover Hackathons -> My Registrations (with Export Form) -> My Teams */}
+        <div className="space-y-8 lg:col-span-8 min-w-0 order-1 lg:order-2">
+          {/* Discover Hackathons */}
           <section id="discover" className="space-y-4">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-primary tracking-tight">
-                  Discover Hackathons
+                <h2 className="font-serif text-2xl font-medium text-primary tracking-tight">
+                  Eligible Competitions
                 </h2>
                 <p className="text-xs sm:text-sm text-secondary-text">
-                  Eligible competitions published for {profile.department}.
+                  Published hackathons open to {profile.department}.
                 </p>
               </div>
               <Link
                 to="/hackathons"
                 className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline shrink-0"
               >
-                View all hackathons
+                View full directory
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>
 
             {/* Quick Search */}
-            <form onSubmit={handleQuickSearchSubmit} className="flex items-center gap-2 rounded-xl border border-border bg-surface p-1.5 shadow-2xs">
+            <form onSubmit={handleQuickSearchSubmit} className="flex items-center gap-2 rounded-lg border border-border bg-surface p-1.5 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)]">
               <div className="relative flex-1">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"
@@ -608,7 +572,7 @@ export function StudentDashboard() {
                   onChange={(event) => setQuickSearch(event.target.value)}
                   placeholder="Search hackathons, organizers, or domains..."
                   aria-label="Quick search hackathons"
-                  className="flex h-9 w-full rounded-lg bg-transparent pl-9 pr-3 py-1.5 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
+                  className="flex h-9 w-full rounded bg-transparent pl-9 pr-3 py-1.5 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
                 />
               </div>
               <Button type="submit" variant="primary" size="sm" className="h-9 px-4">
@@ -622,7 +586,7 @@ export function StudentDashboard() {
                 <Link
                   key={category}
                   to={`/hackathons?category=${encodeURIComponent(category)}`}
-                  className="inline-flex items-center rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text hover:border-accent/50 hover:bg-accent-tint hover:text-accent transition-all duration-150"
+                  className="inline-flex items-center rounded border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text hover:border-accent/50 hover:bg-accent-tint hover:text-accent transition-all duration-150"
                 >
                   {category}
                 </Link>
@@ -634,12 +598,12 @@ export function StudentDashboard() {
                 {[0, 1].map((idx) => (
                   <div
                     key={idx}
-                    className="h-48 rounded-xl border border-border bg-surface animate-pulse"
+                    className="h-48 rounded-lg border border-border bg-surface animate-pulse"
                   />
                 ))}
               </div>
             ) : isHackathonsError ? (
-              <Card padding="md" className="border-rose-200 bg-rose-50/50 shadow-none">
+              <Card padding="md" className="border-danger/30 bg-[#FAEDED]">
                 <EmptyState
                   className="py-6"
                   icon={AlertCircle}
@@ -684,7 +648,7 @@ export function StudentDashboard() {
                 ))}
               </div>
             ) : (
-              <Card padding="md" className="border-dashed bg-surface/60 shadow-none">
+              <Card padding="md" className="border-dashed bg-surface/60">
                 <EmptyState
                   className="py-6"
                   icon={Compass}
@@ -694,147 +658,203 @@ export function StudentDashboard() {
               </Card>
             )}
           </section>
-        </div>
 
-        {/* Secondary Column: 6. Recent Notifications + Student Profile */}
-        <aside className="space-y-6 lg:col-span-4 min-w-0">
-          {/* 6. Recent Notifications */}
-          <Card id="notifications" padding="none" className="overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5">
+          {/* My Registrations (with Excel Export Modal Form) */}
+          <Card id="participation" padding="none" className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/45 px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-amber-600" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-primary">
-                  Recent Notifications
+                <ClipboardList className="w-4 h-4 text-accent" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-primary">
+                  My Registrations
                 </h2>
+                <span className="font-mono text-xs text-secondary-text tabular-nums">
+                  ({registrations.length})
+                </span>
               </div>
-              {unreadCount > 0 && (
-                <Badge variant="primary">{unreadCount} unread</Badge>
+              {registrations.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsExportModalOpen(true)}
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  Export Excel (.xlsx)
+                </Button>
               )}
             </div>
 
-            {notifications.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {notifications.map((note) => (
-                  <li
-                    key={note.id}
-                    className={cn(
-                      "px-4 py-3 space-y-1 transition-colors",
-                      !note.read && "bg-accent/[0.03]",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p
-                        className={cn(
-                          "text-xs text-primary",
-                          !note.read ? "font-semibold" : "font-medium",
-                        )}
-                      >
-                        {note.title}
-                      </p>
-                      {!note.read && (
-                        <span
-                          className="mt-1 h-2 w-2 rounded-full bg-accent shrink-0"
-                          aria-label="Unread"
-                        />
-                      )}
-                    </div>
-                    <p className="text-xs text-secondary-text leading-relaxed">
-                      {note.description}
-                    </p>
-                    <p className="text-[11px] text-secondary-text">
-                      {formatShortDate(note.date)}
-                    </p>
-                  </li>
+            {isRegistrationsLoading ? (
+              <div className="p-5 space-y-2.5">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-10 rounded-md bg-background/70 animate-pulse"
+                  />
                 ))}
-              </ul>
+              </div>
+            ) : isRegistrationsError ? (
+              <div className="p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-danger">
+                <span>
+                  {registrationsError instanceof Error
+                    ? registrationsError.message
+                    : "Unable to load your registrations."}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => refetchRegistrations()}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+              </div>
+            ) : registrations.length > 0 ? (
+              <>
+                {/* Mobile Stacked List */}
+                <ul className="divide-y divide-dashed divide-border sm:hidden">
+                  {registrations.map((entry) => {
+                    const matchedHackathon = hackathonsById.get(entry.hackathonId);
+                    return (
+                      <li key={entry.id} className="p-4 space-y-2 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-primary leading-snug">
+                            {entry.hackathon?.title ?? "Competition"}
+                          </p>
+                          <Badge
+                            variant={
+                              entry.registrationStatus === "registered"
+                                ? "success"
+                                : entry.registrationStatus === "cancelled"
+                                ? "danger"
+                                : entry.registrationStatus === "completed"
+                                ? "primary"
+                                : "warning"
+                            }
+                          >
+                            {entry.registrationStatus}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-secondary-text">
+                          <span>Team: {entry.teamName ?? "Solo"}</span>
+                          <span className="font-mono text-[11px]">
+                            Registered {formatShortDate(entry.registeredAt)}
+                          </span>
+                          {entry.hackathon?.registrationDeadline && (
+                            <span className="font-mono text-[11px]">
+                              Due {formatShortDate(entry.hackathon.registrationDeadline)}
+                            </span>
+                          )}
+                        </div>
+                        {matchedHackathon && (
+                          <div className="pt-1">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => setSelectedHackathon(matchedHackathon)}
+                            >
+                              Manage Registration
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Desktop Table */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-background/60 font-mono text-[11px] uppercase tracking-wider text-secondary-text">
+                        <th className="py-2.5 px-5 font-medium">Competition</th>
+                        <th className="py-2.5 px-3 font-medium">Status</th>
+                        <th className="py-2.5 px-3 font-medium">Team</th>
+                        <th className="py-2.5 px-3 font-medium">Deadline</th>
+                        <th className="py-2.5 px-3 font-medium">Registered</th>
+                        <th className="py-2.5 px-5 font-medium text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-dashed divide-border">
+                      {registrations.map((entry) => {
+                        const matchedHackathon = hackathonsById.get(entry.hackathonId);
+                        return (
+                          <tr key={entry.id} className="hover:bg-background/60 transition-colors">
+                            <td className="py-3 px-5 font-medium text-primary">
+                              {entry.hackathon?.title ?? "Competition"}
+                            </td>
+                            <td className="py-3 px-3">
+                              <Badge
+                                variant={
+                                  entry.registrationStatus === "registered"
+                                    ? "success"
+                                    : entry.registrationStatus === "cancelled"
+                                    ? "danger"
+                                    : entry.registrationStatus === "completed"
+                                    ? "primary"
+                                    : "warning"
+                                }
+                              >
+                                {entry.registrationStatus}
+                              </Badge>
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text">
+                              {entry.teamName ?? "Solo"}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-secondary-text tabular-nums">
+                              {entry.hackathon?.registrationDeadline
+                                ? formatShortDate(entry.hackathon.registrationDeadline)
+                                : "—"}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-secondary-text tabular-nums">
+                              {formatShortDate(entry.registeredAt)}
+                            </td>
+                            <td className="py-3 px-5 text-right">
+                              {matchedHackathon ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setSelectedHackathon(matchedHackathon)}
+                                >
+                                  Manage
+                                </Button>
+                              ) : (
+                                <span className="text-secondary-text">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             ) : (
-              <div className="p-4">
-                <p className="rounded-md border border-dashed border-border bg-background/60 px-3.5 py-5 text-xs text-secondary-text text-center">
-                  You're all caught up.
-                </p>
+              <div className="p-5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded border border-dashed border-border bg-background/60 px-4 py-5">
+                  <p className="text-sm text-secondary-text">
+                    You have not registered for any hackathons yet.
+                  </p>
+                  <Link to="/hackathons" className="shrink-0">
+                    <Button type="button" variant="secondary" size="sm">
+                      Explore Hackathons
+                    </Button>
+                  </Link>
+                </div>
               </div>
             )}
           </Card>
 
-          {/* Clean Student Profile Card (Personal / Academic / Account) */}
-          <Card id="profile" padding="none" className="overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5">
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-primary">
-                  Student Profile
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={openProfileEditor}
-                className="text-xs font-medium text-accent hover:underline rounded"
-              >
-                Edit
-              </button>
-            </div>
-
-            <div className="divide-y divide-border text-xs">
-              <div className="px-4 py-3 space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
-                  Personal
-                </p>
-                <dl className="space-y-1.5">
-                  {profile.studentUid && (
-                    <div className="flex items-center justify-between gap-3">
-                      <dt className="text-secondary-text">Student ID</dt>
-                      <dd className="font-mono font-semibold text-accent text-right tabular-nums">
-                        {profile.studentUid}
-                      </dd>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-secondary-text">Full Name</dt>
-                    <dd className="font-medium text-primary text-right">{profile.fullName}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-secondary-text">Register No.</dt>
-                    <dd className="font-mono font-medium text-primary text-right tabular-nums">
-                      {profile.registerNumber}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="px-4 py-3 space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
-                  Academic
-                </p>
-                <dl className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-secondary-text">Department</dt>
-                    <dd className="font-medium text-primary text-right">{profile.department}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-secondary-text">Year &amp; Semester</dt>
-                    <dd className="font-medium text-primary text-right">
-                      {profile.academicYear} · {profile.semester}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="px-4 py-3 space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
-                  Account
-                </p>
-                <dl className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-secondary-text">College Email</dt>
-                    <dd className="text-primary text-right truncate max-w-[180px]">
-                      {profile.collegeEmail}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-          </Card>
-        </aside>
+          {/* My Teams */}
+          <TeamManagementSection
+            studentId={profile.id}
+            eligibleHackathons={hackathons}
+          />
+        </div>
       </div>
 
       <HackathonDetailsDialog
@@ -858,6 +878,21 @@ export function StudentDashboard() {
           cancelMutation.mutateAsync(registrationId)
         }
         onClose={() => setSelectedHackathon(null)}
+      />
+
+      <StudentRegistrationExportModal
+        open={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        student={profile}
+        registrations={registrations}
+        teams={myTeams}
+        onExported={({ registrationCount, filename }) => {
+          toast({
+            variant: "success",
+            title: `Downloaded ${filename}`,
+            description: `${registrationCount} registration entries saved to Excel.`,
+          });
+        }}
       />
     </section>
   );

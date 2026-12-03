@@ -14,21 +14,21 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANTS = {
   primary:
-    "bg-accent text-white border border-accent font-semibold hover:bg-accent-hover active:bg-[#082A4A] focus-visible:ring-accent focus-visible:ring-offset-surface shadow-2xs",
+    "bg-accent text-white border border-[#6E2C20] font-semibold hover:bg-accent-hover active:bg-[#572117] focus-visible:ring-accent focus-visible:ring-offset-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.14)]",
   secondary:
-    "bg-surface text-primary border border-border hover:bg-muted/80 hover:border-primary/30 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-surface shadow-2xs",
+    "bg-surface text-primary border border-border hover:bg-muted/80 hover:border-primary/40 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)]",
   outline:
-    "bg-transparent text-primary border border-border hover:bg-muted/70 hover:border-primary/40 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-background",
+    "bg-transparent text-primary border border-border hover:bg-muted/70 hover:border-primary/45 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-background",
   ghost:
     "text-secondary-text hover:text-primary hover:bg-muted/80 active:bg-muted focus-visible:ring-accent focus-visible:ring-offset-surface",
   danger:
-    "bg-danger text-white border border-danger hover:bg-danger/90 active:bg-danger/85 focus-visible:ring-danger focus-visible:ring-offset-surface shadow-2xs",
+    "bg-danger text-white border border-[#7F1D1D] hover:bg-danger/90 active:bg-danger/85 focus-visible:ring-danger focus-visible:ring-offset-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.12)]",
 } as const;
 
 const BUTTON_SIZES = {
-  sm: "h-8 px-3.5 text-xs rounded-lg",
-  md: "h-10 px-4 text-sm rounded-lg",
-  lg: "h-11 px-6 text-sm rounded-lg",
+  sm: "h-8 px-3.5 text-xs rounded-md",
+  md: "h-10 px-4 text-sm rounded-md",
+  lg: "h-11 px-6 text-sm rounded-md",
 } as const;
 
 /**

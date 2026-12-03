@@ -11,12 +11,12 @@ export interface EmptyStateProps {
 }
 
 const TONE_CLASSES: Record<NonNullable<EmptyStateProps["tone"]>, string> = {
-  default: "border-border bg-muted/60 text-secondary-text",
-  indigo: "border-[#C6D8EA] bg-accent-tint text-accent",
-  violet: "border-border bg-muted/70 text-primary",
-  emerald: "border-emerald-200/80 bg-emerald-50 text-emerald-700",
-  amber: "border-amber-200/80 bg-amber-50 text-amber-700",
-  rose: "border-rose-200/80 bg-rose-50 text-rose-700",
+  default: "border-border bg-muted/70 text-secondary-text",
+  indigo: "border-[#D6B4AA] bg-accent-tint text-accent",
+  violet: "border-border bg-muted text-primary",
+  emerald: "border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",
+  amber: "border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]",
+  rose: "border-[#E0B1B1] bg-[#FAEDED] text-[#8F2020]",
 };
 
 /**

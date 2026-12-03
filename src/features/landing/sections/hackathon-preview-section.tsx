@@ -15,7 +15,7 @@ export function HackathonPreviewSection() {
               Explore published campus hackathons.
             </h2>
             <p className="text-sm sm:text-base text-secondary-text leading-relaxed">
-              Sign in with your student account to view active competitions tailored to your department and semester.
+              Sign in with your student credentials to view competitions open to your department and semester.
             </p>
           </div>
           <Link to="/hackathons" className="shrink-0">
@@ -27,17 +27,45 @@ export function HackathonPreviewSection() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 rounded-xl border border-[#27272A] bg-[#14181F] p-7 sm:p-9 text-[#F4F4F5] flex flex-col justify-between gap-8">
+          {/* Left: Stacked Editorial Highlights */}
+          <div className="lg:col-span-5 grid grid-cols-1 gap-4">
+            <div className="rounded-lg border border-border bg-background/70 p-6 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] space-y-2">
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded border border-[#D6B4AA] bg-accent-tint text-accent">
+                <Calendar className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <h3 className="font-serif text-lg font-medium text-primary">
+                Schedule &amp; Cutoff Clarity
+              </h3>
+              <p className="text-sm text-secondary-text leading-relaxed">
+                Closing-soon indicators highlight events within 72 hours of registration close so teams never miss a deadline.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-border bg-background/70 p-6 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] space-y-2">
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded border border-border bg-surface text-primary">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <h3 className="font-serif text-lg font-medium text-primary">
+                Database-Verified Eligibility
+              </h3>
+              <p className="text-sm text-secondary-text leading-relaxed">
+                Department, academic year, and semester limits are verified directly by Supabase row-level policies before entry.
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Dark Espresso Press Highlight Card */}
+          <div className="lg:col-span-7 rounded-lg border-2 border-[#231F20] bg-[#231F20] p-7 sm:p-9 text-[#F6F1E7] shadow-[4px_4px_0px_0px_#C6B9A3] flex flex-col justify-between gap-8">
             <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-[#E4E4E7]">
+              <span className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-[#E9E0CE]">
                 <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                 Live Department Feed
               </span>
-              <h3 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-white leading-snug">
+              <h3 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-white leading-snug">
                 Filter by category, event mode, team format, and deadline.
               </h3>
-              <p className="text-sm text-[#A1A1AA] leading-relaxed max-w-lg">
-                Approved department competitions appear automatically for eligible students with real-time registration status, bookmarking, and official links.
+              <p className="text-sm text-[#CFC5B2] leading-relaxed max-w-lg">
+                Approved department competitions appear immediately for eligible students with registration status, bookmarking, and personal Excel export.
               </p>
             </div>
 
@@ -49,37 +77,11 @@ export function HackathonPreviewSection() {
                 <Button
                   variant="outline"
                   size="md"
-                  className="border-white/25 text-white hover:bg-white/10 hover:text-white"
+                  className="border-white/30 text-[#FBF8F1] hover:bg-white/10 hover:text-white"
                 >
                   Create Account
                 </Button>
               </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 grid grid-cols-1 gap-4">
-            <div className="rounded-xl border border-border bg-background/60 p-6 space-y-2">
-              <div className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#C6D8EA] bg-accent-tint text-accent">
-                <Calendar className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <h4 className="text-base font-semibold text-primary">
-                Clear Schedule &amp; Deadlines
-              </h4>
-              <p className="text-sm text-secondary-text leading-relaxed">
-                Closing-soon tags highlight competitions within 72 hours of registration cutoff so teams don&apos;t miss submission windows.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-background/60 p-6 space-y-2">
-              <div className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-primary">
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <h4 className="text-base font-semibold text-primary">
-                Database-Verified Eligibility
-              </h4>
-              <p className="text-sm text-secondary-text leading-relaxed">
-                Department, academic year, and semester restrictions are checked directly on the database before registration is recorded.
-              </p>
             </div>
           </div>
         </div>

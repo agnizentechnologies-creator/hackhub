@@ -23,8 +23,9 @@ import { AdminMetricGrid, type AdminMetricItem } from "./components/admin-metric
 import { AdminQuickActions } from "./components/admin-quick-actions";
 
 /**
- * Department-scoped Admin Overview page.
- * Hierarchy: Page introduction -> Summary metrics -> Quick actions -> Activity & Deadlines.
+ * Department-scoped Admin Overview page (Rearranged Vintage Ledger Layout).
+ * Top band: 2x2 Summary Ledger (left) + Vertical Quick Actions (right).
+ * Bottom band: Upcoming Deadlines (left) + Recent Registrations (right).
  */
 export function AdminDashboardPage() {
   const { adminDepartment } = useAdminAuth();
@@ -70,7 +71,7 @@ export function AdminDashboardPage() {
     },
     {
       id: "total-registrations",
-      label: "Total Registrations",
+      label: "Active Registrations",
       value: activeRegistrations.length,
       caption:
         registrations.length === 0
@@ -81,7 +82,7 @@ export function AdminDashboardPage() {
     },
     {
       id: "active-students",
-      label: "Active Students",
+      label: "Department Students",
       value: students.length,
       caption:
         students.length === 0
@@ -97,23 +98,22 @@ export function AdminDashboardPage() {
     .slice(0, 5);
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-6">
       <PageHeader
         title="Admin Overview"
-        description={`Manage campus hackathons, student participation, and competition activities for ${adminDepartment?.name ?? "your department"}.`}
+        description={`Manage campus hackathons, student participation, and competition rosters for ${adminDepartment?.name ?? "your department"}.`}
         badge={
           adminDepartment ? (
             <Badge variant="primary">{adminDepartment.name}</Badge>
           ) : undefined
         }
-        className="mb-0 pb-3 border-b border-border"
+        className="mb-0 pb-3 border-b-2 border-primary/80"
       />
 
-      {/* Compact Summary Metrics */}
       {isHackathonsError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700"
+          className="flex items-start gap-2.5 rounded-md border border-[#E0B1B1] bg-[#FAEDED] px-4 py-3 text-xs text-danger"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
@@ -123,67 +123,23 @@ export function AdminDashboardPage() {
           </span>
         </div>
       )}
-      <AdminMetricGrid metrics={metrics} />
 
-      {/* Quick Actions */}
-      <AdminQuickActions />
+      {/* Top Split: 2x2 Summary Ledger (Left 8) + Quick Actions Stack (Right 4) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-8">
+          <AdminMetricGrid metrics={metrics} />
+        </div>
+        <div className="lg:col-span-4">
+          <AdminQuickActions />
+        </div>
+      </div>
 
-      {/* Recent Activity & Upcoming Deadlines */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card padding="none" className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border bg-background/50 px-4 py-2.5">
+      {/* Bottom Split: Upcoming Deadlines (Left 5) + Recent Registrations (Right 7) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Card padding="none" className="overflow-hidden lg:col-span-5">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-accent" aria-hidden="true" />
-              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
-                Recent Registrations
-              </h2>
-            </div>
-            <Link
-              to="/admin/participation"
-              className="text-xs font-medium text-accent hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-          {registrations.length === 0 ? (
-            <EmptyState
-              className="py-6"
-              icon={Activity}
-              tone="violet"
-              title="No recent registrations"
-              description={`New student registrations for ${adminDepartment?.name ?? "department"} competitions will appear here.`}
-            />
-          ) : (
-            <ul className="divide-y divide-border">
-              {registrations.slice(0, 5).map((reg) => (
-                <li
-                  key={reg.id}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-background/50"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-primary truncate">
-                      {reg.student?.fullName ?? "Student"}{" "}
-                      <span className="text-secondary-text font-normal tabular-nums">
-                        ({reg.student?.registerNumber ?? "—"})
-                      </span>
-                    </p>
-                    <p className="text-secondary-text truncate">
-                      {reg.hackathon?.title ?? "Competition"} · {reg.registrationStatus}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-medium text-primary tabular-nums">
-                    {formatShortDate(reg.registeredAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card padding="none" className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border bg-background/50 px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-700" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-warning" aria-hidden="true" />
               <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
                 Upcoming Deadlines
               </h2>
@@ -205,11 +161,11 @@ export function AdminDashboardPage() {
               description={`Published ${adminDepartment?.name ?? "department"} competition closing dates will be tracked here.`}
             />
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-dashed divide-border">
               {upcomingDeadlines.map((hackathon) => (
                 <li
                   key={hackathon.id}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-background/50"
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-background/50"
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-primary truncate">
@@ -219,8 +175,58 @@ export function AdminDashboardPage() {
                       {hackathon.category} · {hackathon.mode}
                     </p>
                   </div>
-                  <span className="shrink-0 font-medium text-primary tabular-nums">
+                  <span className="shrink-0 font-mono font-medium text-primary tabular-nums">
                     Due {formatShortDate(hackathon.registrationDeadline)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card padding="none" className="overflow-hidden lg:col-span-7">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-accent" aria-hidden="true" />
+              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
+                Recent Registrations
+              </h2>
+            </div>
+            <Link
+              to="/admin/participation"
+              className="text-xs font-medium text-accent hover:underline"
+            >
+              View &amp; Export
+            </Link>
+          </div>
+          {registrations.length === 0 ? (
+            <EmptyState
+              className="py-6"
+              icon={Activity}
+              tone="violet"
+              title="No recent registrations"
+              description={`New student registrations for ${adminDepartment?.name ?? "department"} competitions will appear here.`}
+            />
+          ) : (
+            <ul className="divide-y divide-dashed divide-border">
+              {registrations.slice(0, 6).map((reg) => (
+                <li
+                  key={reg.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-background/50"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-primary truncate">
+                      {reg.student?.fullName ?? "Student"}{" "}
+                      <span className="font-mono text-secondary-text font-normal tabular-nums">
+                        ({reg.student?.registerNumber ?? "—"})
+                      </span>
+                    </p>
+                    <p className="text-secondary-text truncate">
+                      {reg.hackathon?.title ?? "Competition"} · {reg.registrationStatus}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-mono font-medium text-primary tabular-nums">
+                    {formatShortDate(reg.registeredAt)}
                   </span>
                 </li>
               ))}

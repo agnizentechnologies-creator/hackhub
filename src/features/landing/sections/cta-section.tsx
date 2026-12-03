@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 
 export function CTASection() {
   return (
-    <section className="py-16 sm:py-22 bg-background">
+    <section className="py-16 sm:py-22 bg-surface">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-xl border border-border bg-surface px-6 py-10 sm:px-10 sm:py-12 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div className="rounded-lg border-2 border-primary/80 bg-background px-6 py-10 sm:px-10 sm:py-12 shadow-[4px_4px_0px_0px_#CFC5B2] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">
               Get Started

@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
-import { downloadExcelWorkbook } from "@/lib/excel-export";
 import { formatShortDate } from "@/lib/utils";
 import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import {
@@ -30,6 +29,7 @@ import {
 } from "@/features/hackathons/use-admin-hackathons";
 import { useAdminDepartmentTeams } from "@/features/teams/use-admin-teams";
 import type { ColorVariant } from "@/types";
+import { ParticipationExportModal } from "./components/participation-export-modal";
 
 const REGISTRATION_STATUS_VARIANT: Record<RegistrationStatus, ColorVariant> = {
   registered: "success",
@@ -131,115 +131,9 @@ export function AdminParticipationPage() {
     });
   }, [teams, search, hackathonFilter]);
 
-  const canExportExcel = filteredRegistrations.length > 0 || filteredTeams.length > 0;
+  const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
 
-  const handleDownloadExcel = () => {
-    if (!canExportExcel) return;
-
-    const registrationRows = filteredRegistrations.map((reg, index) => [
-      index + 1,
-      reg.student?.studentUid || "—",
-      reg.student?.fullName ?? "Student",
-      reg.student?.registerNumber ?? "—",
-      reg.student?.collegeEmail ?? "—",
-      reg.departmentSnapshot || reg.student?.department || adminDepartment?.name || "—",
-      `Year ${reg.academicYearSnapshot}`,
-      `Semester ${reg.semesterSnapshot}`,
-      reg.hackathon?.title ?? "Competition",
-      reg.hackathon?.mode ?? "—",
-      reg.teamName ?? "Solo",
-      reg.registrationStatus,
-      formatShortDate(reg.registeredAt),
-      formatShortDate(reg.updatedAt),
-    ]);
-
-    const teamMemberRows: Array<Array<string | number>> = [];
-    for (const team of filteredTeams) {
-      const acceptedCount = team.members.filter((m) => m.status === "accepted").length;
-      if (team.members.length === 0) {
-        teamMemberRows.push([
-          team.name,
-          team.hackathonTitle,
-          team.department,
-          team.status === "locked" ? "Locked" : "Forming",
-          `${acceptedCount} / ${team.maxTeamSize}`,
-          "—",
-          "—",
-          "—",
-          "—",
-          "—",
-          "—",
-          formatShortDate(team.createdAt),
-        ]);
-        continue;
-      }
-      for (const member of team.members) {
-        teamMemberRows.push([
-          team.name,
-          team.hackathonTitle,
-          team.department,
-          team.status === "locked" ? "Locked" : "Forming",
-          `${acceptedCount} / ${team.maxTeamSize}`,
-          member.fullName,
-          member.registerNumber,
-          member.role === "leader" ? "Leader" : "Member",
-          member.status === "accepted" ? "Accepted" : "Pending",
-          `Year ${member.academicYear}`,
-          `Semester ${member.semester}`,
-          formatShortDate(team.createdAt),
-        ]);
-      }
-    }
-
-    const today = new Date().toISOString().slice(0, 10);
-    const deptCode = adminDepartment?.code ?? "dept";
-    downloadExcelWorkbook(`${deptCode}-registered-details-${today}`, [
-      {
-        name: "Registrations",
-        headers: [
-          "S.No",
-          "Student ID",
-          "Student Name",
-          "Register No.",
-          "College Email",
-          "Department",
-          "Academic Year",
-          "Semester",
-          "Competition",
-          "Mode",
-          "Team",
-          "Registration Status",
-          "Registered Date",
-          "Last Updated",
-        ],
-        rows: registrationRows,
-      },
-      {
-        name: "Team Rosters",
-        headers: [
-          "Team Name",
-          "Competition",
-          "Department",
-          "Team Status",
-          "Accepted / Max Size",
-          "Member Name",
-          "Register No.",
-          "Role",
-          "Invite Status",
-          "Academic Year",
-          "Semester",
-          "Team Created Date",
-        ],
-        rows: teamMemberRows,
-      },
-    ]);
-
-    toast({
-      variant: "success",
-      title: "Excel report downloaded",
-      description: `${filteredRegistrations.length} registrations and ${teamMemberRows.length} team entries exported.`,
-    });
-  };
+  const canExportExcel = registrations.length > 0 || teams.length > 0;
 
   return (
     <section className="space-y-5">
@@ -257,10 +151,10 @@ export function AdminParticipationPage() {
             variant="secondary"
             size="sm"
             disabled={!canExportExcel}
-            onClick={handleDownloadExcel}
+            onClick={() => setIsExportModalOpen(true)}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Download Excel (.xlsx)
+            Export Excel (.xlsx)
           </Button>
         }
         className="mb-0"
@@ -665,6 +559,25 @@ export function AdminParticipationPage() {
           })}
         </div>
       )}
+
+      <ParticipationExportModal
+        open={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        departmentName={adminDepartment?.name ?? "Department"}
+        departmentCode={adminDepartment?.code ?? "dept"}
+        registrations={registrations}
+        teams={teams}
+        hackathonOptions={hackathonOptions}
+        initialHackathonId={hackathonFilter}
+        initialStatusFilter={statusFilter}
+        onExported={({ registrationCount, teamRowCount, filename }) => {
+          toast({
+            variant: "success",
+            title: `Downloaded ${filename}`,
+            description: `${registrationCount} registrations and ${teamRowCount} team rows exported.`,
+          });
+        }}
+      />
     </section>
   );
 }

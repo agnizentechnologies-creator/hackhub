@@ -49,7 +49,8 @@ export interface HackathonCardProps {
 }
 
 /**
- * Standardized competition card following a Top / Middle / Bottom visual hierarchy.
+ * Vintage archival competition card with top status/mode stamp strip,
+ * editorial title block, ruled key-facts ledger, and grounded actions.
  */
 export function HackathonCard({
   hackathon,
@@ -87,70 +88,99 @@ export function HackathonCard({
     : "Eligible Students";
 
   return (
-    <article className="group h-full flex flex-col justify-between rounded-xl border border-border bg-surface p-5 transition-all duration-150 hover:border-primary/35 hover:shadow-md">
-      <div className="space-y-3.5">
-        {/* Top: Organizer identity + Title + Status */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            {hackathon.organizerLogoUrl ? (
-              <img
-                src={hackathon.organizerLogoUrl}
-                alt={`${hackathon.organizer} logo`}
-                className="h-10 w-10 shrink-0 rounded-lg border border-border object-contain bg-surface p-1"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C6D8EA] bg-accent-tint font-mono text-xs font-semibold text-accent"
-              >
-                {organizerInitials}
-              </span>
-            )}
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text truncate">
-                {hackathon.organizer}
-              </p>
-              <h3 className="mt-0.5 text-base font-semibold text-primary group-hover:text-accent transition-colors leading-snug line-clamp-2 tracking-tight">
-                {hackathon.title}
-              </h3>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Badge variant={statusVariant}>
-              {statusLabel}
+    <article className="group h-full flex flex-col justify-between rounded-lg border border-border bg-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.07)] transition-all duration-150 hover:border-primary/45 hover:shadow-[3px_3px_0px_0px_rgba(35,31,32,0.12)] overflow-hidden">
+      {/* Top Stamp Strip: Status, Mode & Bookmark */}
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <Badge variant={statusVariant}>{statusLabel}</Badge>
+          {registration && (
+            <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
+              {registration.registrationStatus}
             </Badge>
-            {onToggleSave && (
-              <button
-                type="button"
-                disabled={isBookmarkPending}
-                onClick={() => onToggleSave(hackathon)}
-                aria-label={isSaved ? `Remove ${hackathon.title} from saved` : `Save ${hackathon.title}`}
-                aria-pressed={isSaved}
-                title={isSaved ? "Remove bookmark" : "Save hackathon"}
-                className={cn(
-                  "inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
-                  isSaved
-                    ? "border-[#C6D8EA] bg-accent-tint text-accent"
-                    : "border-border bg-surface text-secondary-text hover:text-primary hover:border-primary/40",
-                )}
-              >
-                <Bookmark
-                  className={cn("w-3.5 h-3.5", isSaved && "fill-current")}
-                  aria-hidden="true"
-                />
-              </button>
-            )}
+          )}
+          {!registration && studentEligibility && !discovery.isEligible && (
+            <Badge variant="danger">Not eligible</Badge>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-primary">
+            <span
+              className={
+                hackathon.mode === "Online"
+                  ? "h-1.5 w-1.5 rounded-full bg-success shrink-0"
+                  : hackathon.mode === "Hybrid"
+                  ? "h-1.5 w-1.5 rounded-full bg-warning shrink-0"
+                  : "h-1.5 w-1.5 rounded-full bg-accent shrink-0"
+              }
+              aria-hidden="true"
+            />
+            {hackathon.mode}
+          </span>
+          {onToggleSave && (
+            <button
+              type="button"
+              disabled={isBookmarkPending}
+              onClick={() => onToggleSave(hackathon)}
+              aria-label={isSaved ? `Remove ${hackathon.title} from saved` : `Save ${hackathon.title}`}
+              aria-pressed={isSaved}
+              title={isSaved ? "Remove bookmark" : "Save hackathon"}
+              className={cn(
+                "inline-flex h-7 w-7 items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
+                isSaved
+                  ? "border-[#D6B4AA] bg-accent-tint text-accent"
+                  : "border-border bg-surface text-secondary-text hover:text-primary hover:border-primary/40",
+              )}
+            >
+              <Bookmark
+                className={cn("w-3.5 h-3.5", isSaved && "fill-current")}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Middle Body */}
+      <div className="p-4 sm:p-5 space-y-3.5 flex-1">
+        <div className="flex items-start gap-3 min-w-0">
+          {hackathon.organizerLogoUrl ? (
+            <img
+              src={hackathon.organizerLogoUrl}
+              alt={`${hackathon.organizer} logo`}
+              className="h-9 w-9 shrink-0 rounded border border-border object-contain bg-surface p-1"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[#D6B4AA] bg-accent-tint font-mono text-[11px] font-semibold text-accent"
+            >
+              {organizerInitials}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="font-mono text-[10.5px] font-medium uppercase tracking-wider text-secondary-text truncate">
+              {hackathon.organizer}
+            </p>
+            <h3 className="mt-0.5 font-serif text-lg font-medium text-primary group-hover:text-accent transition-colors leading-snug line-clamp-2">
+              {hackathon.title}
+            </h3>
           </div>
         </div>
 
-        {/* Middle: Concise Description + Structured Key Facts */}
         {(hackathon.shortDescription || hackathon.description) && (
           <p className="text-[13px] text-secondary-text leading-relaxed line-clamp-2">
             {hackathon.shortDescription || hackathon.description}
           </p>
         )}
 
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-0.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {department && <Badge variant="primary">{department.name}</Badge>}
+          {category && <Badge variant="violet">{category}</Badge>}
+          {showCompetitionType && <Badge variant="default">{competitionType}</Badge>}
+        </div>
+
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-dashed border-border pt-3 text-xs">
           <div className="flex items-center gap-1.5 min-w-0 text-secondary-text">
             <Users className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
             <span className="truncate">{hackathon.teamSizeLabel}</span>
@@ -163,54 +193,23 @@ export function HackathonCard({
             <MapPin className="w-3.5 h-3.5 text-secondary-text/80 shrink-0" aria-hidden="true" />
             <span className="truncate">{locationText}</span>
           </div>
-          <div className="flex items-center gap-1.5 min-w-0 font-medium text-primary">
-            <span
-              className={
-                hackathon.mode === "Online"
-                  ? "h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0"
-                  : hackathon.mode === "Hybrid"
-                  ? "h-1.5 w-1.5 rounded-full bg-amber-600 shrink-0"
-                  : "h-1.5 w-1.5 rounded-full bg-accent shrink-0"
-              }
-              aria-hidden="true"
-            />
-            <span className="truncate">{hackathon.mode}</span>
+          <div className="flex items-center gap-1.5 min-w-0 font-mono text-[11px] text-primary">
+            <Clock className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
+            <span className="truncate">Due {formatShortDate(hackathon.registrationDeadline)}</span>
           </div>
         </dl>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {department && (
-            <Badge variant="primary">{department.name}</Badge>
-          )}
-          {category && <Badge variant="violet">{category}</Badge>}
-          {registration && (
-            <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
-              {registration.registrationStatus}
-            </Badge>
-          )}
-          {!registration && studentEligibility && !discovery.isEligible && (
-            <Badge variant="danger">Not eligible</Badge>
-          )}
-          {showCompetitionType && (
-            <Badge variant="default">{competitionType}</Badge>
-          )}
-        </div>
       </div>
 
-      {/* Bottom: Schedule, Prize, Actions */}
-      <div className="mt-4 pt-3.5 border-t border-border/80 space-y-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-secondary-text">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 shrink-0 text-secondary-text/80" aria-hidden="true" />
-            Due {formatShortDate(hackathon.registrationDeadline)}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
+      {/* Footer Schedule & Actions */}
+      <div className="border-t border-border bg-background/50 px-4 py-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-secondary-text">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
             <Calendar className="w-3.5 h-3.5 shrink-0 text-secondary-text/80" aria-hidden="true" />
             {eventWindow}
           </span>
           {hackathon.prizePool && (
             <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-              <Trophy className="w-3.5 h-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+              <Trophy className="w-3.5 h-3.5 shrink-0 text-warning" aria-hidden="true" />
               {hackathon.prizePool}
             </span>
           )}
@@ -233,7 +232,7 @@ export function HackathonCard({
               className={getButtonClassName({ variant: "outline", size: "sm" })}
             >
               <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Event Website
+              Website
             </a>
           )}
           {safeRegistrationUrl && discovery.isRegistrationOpen && (

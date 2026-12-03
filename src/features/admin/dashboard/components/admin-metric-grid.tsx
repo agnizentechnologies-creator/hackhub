@@ -11,10 +11,10 @@ export interface AdminMetricItem {
 }
 
 const METRIC_ICON_CLASSES: Record<NonNullable<AdminMetricItem["tone"]>, string> = {
-  indigo: "border border-[#C6D8EA] bg-accent-tint text-accent",
-  emerald: "border border-emerald-200 bg-emerald-50 text-emerald-700",
+  indigo: "border border-[#D6B4AA] bg-accent-tint text-accent",
+  emerald: "border border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",
   violet: "border border-border bg-muted text-primary",
-  amber: "border border-amber-200 bg-amber-50 text-amber-700",
+  amber: "border border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]",
 };
 
 export interface AdminMetricGridProps {
@@ -22,11 +22,11 @@ export interface AdminMetricGridProps {
 }
 
 /**
- * Standardized 4-column administrative summary metric strip with equal-height cards.
+ * Vintage 2x2 administrative ledger metric cards.
  */
 export function AdminMetricGrid({ metrics }: AdminMetricGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 h-full">
       {metrics.map((metric) => {
         const Icon = metric.icon;
         const tone = metric.tone ?? "indigo";
@@ -34,7 +34,7 @@ export function AdminMetricGrid({ metrics }: AdminMetricGridProps) {
         return (
           <div
             key={metric.id}
-            className="rounded-lg border border-border bg-surface px-4 py-3.5 flex flex-col justify-between gap-2.5 hover:border-primary/25 transition-colors"
+            className="rounded-lg border border-border bg-surface px-4 py-4 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] flex flex-col justify-between gap-3 hover:border-primary/35 transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-secondary-text truncate">
@@ -42,7 +42,7 @@ export function AdminMetricGrid({ metrics }: AdminMetricGridProps) {
               </span>
               <span
                 className={cn(
-                  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
+                  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded",
                   iconClass,
                 )}
               >
@@ -50,7 +50,7 @@ export function AdminMetricGrid({ metrics }: AdminMetricGridProps) {
               </span>
             </div>
             <div>
-              <p className="text-2xl font-bold text-primary tabular-nums leading-none tracking-tight">
+              <p className="font-serif text-3xl font-medium text-primary tabular-nums leading-none">
                 {metric.value !== null ? metric.value : "—"}
               </p>
               <p className="mt-1.5 text-[11px] text-secondary-text truncate">

@@ -147,7 +147,7 @@ export function AdminHeader({
             type="button"
             className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface pl-1.5 pr-2.5 text-xs font-medium text-primary hover:border-primary/25 hover:bg-muted/50 transition-all duration-150 cursor-pointer"
           >
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#C6D8EA] bg-accent-tint font-mono text-[10px] font-semibold text-accent">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#D6B4AA] bg-accent-tint font-mono text-[10px] font-semibold text-accent">
               {initials}
             </span>
             <span className="hidden sm:inline max-w-[120px] truncate">

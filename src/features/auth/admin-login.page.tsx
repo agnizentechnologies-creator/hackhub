@@ -94,13 +94,13 @@ export function AdminLogin() {
           className="flex items-center gap-2 text-primary hover:text-primary"
           aria-label="HackHub Campus home"
         >
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary font-mono text-xs font-semibold text-white">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded bg-primary font-mono text-xs font-semibold text-white">
             HH
           </span>
           <span className="font-semibold tracking-tight">HackHub</span>
           <span className="text-xs font-medium text-secondary-text">Campus</span>
         </a>
-        <span className="inline-flex items-center gap-1.5 rounded border border-[#C6D8EA] bg-accent-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent">
+        <span className="inline-flex items-center gap-1.5 rounded border border-[#D6B4AA] bg-accent-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent">
           <ShieldCheck className="w-3 h-3" aria-hidden="true" />
           Admin Console
         </span>
@@ -109,7 +109,7 @@ export function AdminLogin() {
       <main className="mx-auto my-8 w-full max-w-md">
         <Card padding="none" className="overflow-hidden">
           <CardHeader className="px-6 pt-6 pb-5 border-b border-border bg-surface">
-            <div className="inline-flex w-fit items-center gap-1.5 rounded border border-[#C6D8EA] bg-accent-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent mb-1.5">
+            <div className="inline-flex w-fit items-center gap-1.5 rounded border border-[#D6B4AA] bg-accent-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent mb-1.5">
               <ShieldCheck className="w-3 h-3" aria-hidden="true" />
               Department Admin Access
             </div>

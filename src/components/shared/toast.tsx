@@ -74,11 +74,11 @@ const VARIANT_ICONS: Record<ColorVariant, React.ElementType> = {
 
 const VARIANT_CLASSES: Record<ColorVariant, string> = {
   default: "border-border bg-surface text-primary",
-  primary: "border-[#C6D8EA] bg-accent-tint text-accent",
+  primary: "border-[#D6B4AA] bg-accent-tint text-accent",
   violet: "border-border bg-muted text-primary",
-  success: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  warning: "border-amber-200 bg-amber-50 text-amber-700",
-  danger: "border-rose-200 bg-rose-50 text-rose-700",
+  success: "border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",
+  warning: "border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]",
+  danger: "border-[#E0B1B1] bg-[#FAEDED] text-[#8F2020]",
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
