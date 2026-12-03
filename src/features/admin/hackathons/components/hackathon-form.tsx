@@ -618,6 +618,8 @@ export function HackathonForm({
 
         <label className="flex items-center gap-2.5 text-sm font-medium text-primary cursor-pointer select-none">
           <input
+            id="open-to-all-department-students"
+            name="openToAllDepartmentStudents"
             type="checkbox"
             checked={openToAllDepartmentStudents}
             onChange={(event) => {
@@ -652,6 +654,8 @@ export function HackathonForm({
                     className="flex items-center gap-2 text-xs text-primary cursor-pointer select-none"
                   >
                     <input
+                      id={`eligible-year-${year.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                      name="eligibleYears"
                       type="checkbox"
                       checked={eligibleYears.includes(year)}
                       onChange={() => toggleYear(year)}
@@ -692,6 +696,8 @@ export function HackathonForm({
                       className="flex items-center gap-2 text-xs text-primary cursor-pointer select-none"
                     >
                       <input
+                        id={`eligible-semester-${semester.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                        name="eligibleSemesters"
                         type="checkbox"
                         checked={eligibleSemesters.includes(semester)}
                         onChange={() => toggleSemester(semester)}

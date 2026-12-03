@@ -287,6 +287,8 @@ export function AdminHackathonsPage() {
             aria-hidden="true"
           />
           <input
+            id="admin-hackathon-search"
+            name="q"
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}

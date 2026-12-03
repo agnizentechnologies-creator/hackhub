@@ -50,22 +50,31 @@ function CollapsibleSection({
 }
 
 interface CheckboxListProps {
+  groupPrefix: string;
   options: readonly string[];
   selected: string[];
   onToggle: (value: string) => void;
 }
 
-function CheckboxList({ options, selected, onToggle }: CheckboxListProps) {
+function CheckboxList({
+  groupPrefix,
+  options,
+  selected,
+  onToggle,
+}: CheckboxListProps) {
   return (
     <div className="space-y-1.5">
       {options.map((option) => {
         const checked = selected.includes(option);
+        const slug = option.toLowerCase().replace(/[^a-z0-9]+/g, "-");
         return (
           <label
             key={option}
             className="flex items-center gap-2.5 text-xs text-primary cursor-pointer select-none py-0.5 hover:text-accent transition-colors"
           >
             <input
+              id={`filter-${groupPrefix}-${slug}`}
+              name={`filter-${groupPrefix}`}
               type="checkbox"
               checked={checked}
               onChange={() => onToggle(option)}
@@ -171,6 +180,8 @@ export function FilterSidebar({
 
             <label className="flex items-center gap-2 text-xs text-secondary-text cursor-pointer select-none pt-0.5">
               <input
+                id="filter-remote-only"
+                name="remoteOnly"
                 type="checkbox"
                 checked={filters.remoteOnly}
                 onChange={(event) =>
@@ -190,6 +201,7 @@ export function FilterSidebar({
           count={filters.competitionTypes.length}
         >
           <CheckboxList
+            groupPrefix="competition-type"
             options={COMPETITION_TYPES}
             selected={filters.competitionTypes}
             onToggle={(value) =>
@@ -203,6 +215,7 @@ export function FilterSidebar({
 
         <CollapsibleSection title="Mode" count={filters.modes.length}>
           <CheckboxList
+            groupPrefix="mode"
             options={COMPETITION_MODES}
             selected={filters.modes}
             onToggle={(value) =>
@@ -216,6 +229,7 @@ export function FilterSidebar({
 
         <CollapsibleSection title="Team Size" count={filters.teamSizes.length}>
           <CheckboxList
+            groupPrefix="team-size"
             options={TEAM_PARTICIPATION_OPTIONS}
             selected={filters.teamSizes}
             onToggle={(value) =>
@@ -233,6 +247,8 @@ export function FilterSidebar({
         >
           <div className="space-y-2">
             <input
+              id="filter-organizer"
+              name="organizer"
               type="text"
               aria-label="Filter by organizer, company, or college"
               value={filters.organizer}

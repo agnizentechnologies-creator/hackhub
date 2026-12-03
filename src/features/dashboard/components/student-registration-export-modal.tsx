@@ -186,6 +186,8 @@ export function StudentRegistrationExportModal({
           {teams.length > 0 && (
             <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30">
               <input
+                id="export-include-my-teams"
+                name="includeTeams"
                 type="checkbox"
                 checked={includeTeams}
                 onChange={(e) => setIncludeTeams(e.target.checked)}

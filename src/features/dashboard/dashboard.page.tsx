@@ -567,6 +567,8 @@ export function StudentDashboard() {
                   aria-hidden="true"
                 />
                 <input
+                  id="dashboard-quick-search"
+                  name="q"
                   type="search"
                   value={quickSearch}
                   onChange={(event) => setQuickSearch(event.target.value)}

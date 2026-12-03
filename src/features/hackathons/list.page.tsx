@@ -276,6 +276,8 @@ export function HackathonsList() {
               aria-hidden="true"
             />
             <input
+              id="directory-hackathon-search"
+              name="q"
               type="search"
               value={filters.search}
               onChange={(event) => updateUrlParam("q", event.target.value)}

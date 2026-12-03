@@ -196,6 +196,8 @@ export function AdminParticipationPage() {
               aria-hidden="true"
             />
             <input
+              id="admin-participation-search"
+              name="q"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

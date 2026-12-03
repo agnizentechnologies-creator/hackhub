@@ -411,6 +411,8 @@ export function ParticipationExportModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30">
                 <input
+                  id="export-include-registrations"
+                  name="includeRegistrations"
                   type="checkbox"
                   checked={includeRegistrations}
                   onChange={(e) => setIncludeRegistrations(e.target.checked)}
@@ -428,6 +430,8 @@ export function ParticipationExportModal({
 
               <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30">
                 <input
+                  id="export-include-teams"
+                  name="includeTeams"
                   type="checkbox"
                   checked={includeTeams}
                   onChange={(e) => setIncludeTeams(e.target.checked)}

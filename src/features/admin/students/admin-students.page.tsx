@@ -109,6 +109,8 @@ export function AdminStudentsPage() {
             aria-hidden="true"
           />
           <input
+            id="admin-students-search"
+            name="q"
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}

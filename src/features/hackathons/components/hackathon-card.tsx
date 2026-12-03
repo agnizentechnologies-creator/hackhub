@@ -84,8 +84,8 @@ export function HackathonCard({
   const eligibilitySummary = hackathon.openToAllDepartmentStudents
     ? "All Years"
     : hackathon.eligibleYears.length > 0
-    ? hackathon.eligibleYears.join(", ")
-    : "Eligible Students";
+      ? hackathon.eligibleYears.join(", ")
+      : "Eligible Students";
 
   return (
     <article className="group h-full flex flex-col justify-between rounded-lg border border-border bg-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.07)] transition-all duration-150 hover:border-primary/45 hover:shadow-[3px_3px_0px_0px_rgba(35,31,32,0.12)] overflow-hidden">
@@ -110,8 +110,8 @@ export function HackathonCard({
                 hackathon.mode === "Online"
                   ? "h-1.5 w-1.5 rounded-full bg-success shrink-0"
                   : hackathon.mode === "Hybrid"
-                  ? "h-1.5 w-1.5 rounded-full bg-warning shrink-0"
-                  : "h-1.5 w-1.5 rounded-full bg-accent shrink-0"
+                    ? "h-1.5 w-1.5 rounded-full bg-warning shrink-0"
+                    : "h-1.5 w-1.5 rounded-full bg-accent shrink-0"
               }
               aria-hidden="true"
             />
