@@ -1,41 +1,43 @@
 @import "tailwindcss";
 
 /*
-  HackHub Campus — Editorial Event Design Tokens
-  Warm off-white canvas, near-black editorial ink, vivid electric lime accents,
-  and restrained neutral borders.
+  HackHub Campus — Vintage Collegiate Ledger & Archival Paper Design Tokens
+  Warm aged parchment canvas, ivory card stock, espresso ink, oxblood terracotta
+  accents, and classic editorial serif + technical monospace typography.
 */
 
 @theme {
   /* Colors */
-  --color-background: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-primary: #0F172A;
-  --color-secondary-text: #475569;
-  --color-accent: #DB2777;
-  --color-accent-hover: #BE185D;
-  --color-accent-vivid: #EC4899;
+  --color-background: #F3EDE0;
+  --color-surface: #FBF8F1;
+  --color-primary: #231F20;
+  --color-secondary-text: #5E554B;
+  --color-accent: #8B3A2B;
+  --color-accent-hover: #6E2C20;
+  --color-accent-tint: #F4E6E1;
   --color-accent-ink: #FFFFFF;
-  --color-border: #E2E8F0;
-  --color-muted: #F1F5F9;
-  --color-success: #15803D;
-  --color-warning: #B45309;
-  --color-danger: #DC2626;
+  --color-border: #D9CEBA;
+  --color-muted: #EAE1CE;
+  --color-success: #224B2D;
+  --color-warning: #8A5316;
+  --color-danger: #992727;
 
   /* Border radius */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-sm: 0.3125rem;
+  --radius-md: 0.4375rem;
+  --radius-lg: 0.625rem;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgb(17 18 16 / 0.04);
-  --shadow-md: 0 8px 20px -6px rgb(17 18 16 / 0.08), 0 2px 6px -2px rgb(17 18 16 / 0.04);
+  /* Letterpress Shadows */
+  --shadow-sm: 2px 2px 0px 0px rgb(35 31 32 / 0.06);
+  --shadow-md: 3px 3px 0px 0px rgb(35 31 32 / 0.09);
 
   /* Typography */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji";
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", Times, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
 
   --font-size-xs: 0.75rem;
   --line-height-xs: 1rem;
@@ -64,6 +66,7 @@
 html {
   @apply antialiased;
   text-size-adjust: 100%;
+  background-color: #F3EDE0;
 }
 
 body {
@@ -74,13 +77,13 @@ body {
 }
 
 a {
-  color: #BE185D;
+  color: #8B3A2B;
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
 a:hover {
-  color: #0F172A;
+  color: #231F20;
 }
 
 img {
@@ -91,6 +94,6 @@ img {
 
 /* Accessible baseline focus indicator for all keyboard-focusable controls */
 :focus-visible {
-  outline: 2px solid #7C3AED;
+  outline: 2px solid #8B3A2B;
   outline-offset: 2px;
 }
