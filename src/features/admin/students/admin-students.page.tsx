@@ -95,7 +95,7 @@ export function AdminStudentsPage() {
             onClick={() => setIsExportModalOpen(true)}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Export Excel (.xlsx)
+            Export Excel / PDF
           </Button>
         }
         className="mb-0"
@@ -261,7 +261,7 @@ export function AdminStudentsPage() {
           toast({
             variant: "success",
             title: `Downloaded ${filename}`,
-            description: `${count} student records exported to Excel.`,
+            description: `${count} student records exported.`,
           });
         }}
       />

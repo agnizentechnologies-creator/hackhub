@@ -679,7 +679,7 @@ export function StudentDashboard() {
                   onClick={() => setIsExportModalOpen(true)}
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  Export Excel (.xlsx)
+                  Export Excel / PDF
                 </Button>
               )}
             </div>
@@ -890,7 +890,7 @@ export function StudentDashboard() {
           toast({
             variant: "success",
             title: `Downloaded ${filename}`,
-            description: `${registrationCount} registration entries saved to Excel.`,
+            description: `${registrationCount} registration entries exported.`,
           });
         }}
       />

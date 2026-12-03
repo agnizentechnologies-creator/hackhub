@@ -154,7 +154,7 @@ export function AdminParticipationPage() {
             onClick={() => setIsExportModalOpen(true)}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Export Excel (.xlsx)
+            Export Excel / PDF
           </Button>
         }
         className="mb-0"

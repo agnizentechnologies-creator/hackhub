@@ -1,10 +1,16 @@
 import * as React from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
+import { ExportFormatSelector } from "@/components/shared/export-format-selector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { Select } from "@/components/ui/select";
-import { downloadExcelWorkbook } from "@/lib/excel-export";
+import type { ExportFormat } from "@/lib/export-utils";
+import {
+  exportTabularReport,
+  getExportSubmitLabel,
+  getFilenameHelperText,
+} from "@/lib/tabular-export";
 import { formatShortDate } from "@/lib/utils";
 import {
   ACADEMIC_YEARS,
@@ -41,6 +47,7 @@ export function StudentsExportModal({
 }: StudentsExportModalProps) {
   const [yearFilter, setYearFilter] = React.useState(initialYearFilter);
   const [semesterFilter, setSemesterFilter] = React.useState(initialSemesterFilter);
+  const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
   const [filename, setFilename] = React.useState(() => {
     const today = new Date().toISOString().slice(0, 10);
     return `${departmentCode.toLowerCase()}-students-${today}`;
@@ -52,6 +59,7 @@ export function StudentsExportModal({
     if (open) {
       setYearFilter(initialYearFilter);
       setSemesterFilter(initialSemesterFilter);
+      setExportFormat("xlsx");
       const today = new Date().toISOString().slice(0, 10);
       setFilename(`${departmentCode.toLowerCase()}-students-${today}`);
     }
@@ -96,38 +104,47 @@ export function StudentsExportModal({
     event.preventDefault();
     if (matchingStudents.length === 0) return;
 
-    const baseName = filename.trim().replace(/\.xlsx$/i, "") || "department-students";
-    downloadExcelWorkbook(baseName, [
-      {
-        name: "Students",
-        headers: [
-          "S.No",
-          "Student ID",
-          "Full Name",
-          "Register Number",
-          "College Email",
-          "Department",
-          "Academic Year",
-          "Semester",
-          "Last Updated",
-        ],
-        rows: matchingStudents.map((student, index) => [
-          index + 1,
-          student.studentUid || "—",
-          student.fullName,
-          student.registerNumber,
-          student.collegeEmail,
-          student.department,
-          student.academicYear,
-          student.semester,
-          formatShortDate(student.updatedAt),
-        ]),
+    const result = exportTabularReport({
+      filenameBase: filename,
+      fallbackBaseName: "department-students",
+      format: exportFormat,
+      sections: [
+        {
+          name: "Students",
+          headers: [
+            "S.No",
+            "Student ID",
+            "Full Name",
+            "Register Number",
+            "College Email",
+            "Department",
+            "Academic Year",
+            "Semester",
+            "Last Updated",
+          ],
+          rows: matchingStudents.map((student, index) => [
+            index + 1,
+            student.studentUid || "—",
+            student.fullName,
+            student.registerNumber,
+            student.collegeEmail,
+            student.department,
+            student.academicYear,
+            student.semester,
+            formatShortDate(student.updatedAt),
+          ]),
+        },
+      ],
+      pdfOptions: {
+        title: `${departmentName} - Student Directory`,
+        subtitle: `Year: ${yearFilter === "all" ? "All Years" : yearFilter} | Semester: ${semesterFilter === "all" ? "All Semesters" : semesterFilter}`,
+        generatedBy: `${departmentName} (${departmentCode}) Admin Console`,
       },
-    ]);
+    });
 
     onExported({
       count: matchingStudents.length,
-      filename: `${baseName}.xlsx`,
+      filename: result.filesLabel,
     });
     onClose();
   };
@@ -136,14 +153,14 @@ export function StudentsExportModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      ariaLabel="Download Student Directory Excel Sheet"
+      ariaLabel="Download Student Directory Excel or PDF"
       maxWidthClassName="max-w-md"
     >
       <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
         <div className="pr-8 border-b border-border pb-3.5 space-y-1">
           <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
             <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-            Excel Export (.xlsx)
+            Excel (.xlsx) &amp; PDF (.pdf) Export
           </div>
           <h2 className="font-serif text-xl font-medium text-primary">
             Download Student Directory
@@ -155,6 +172,7 @@ export function StudentsExportModal({
         </div>
 
         <div className="space-y-4">
+          <ExportFormatSelector value={exportFormat} onChange={setExportFormat} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Select
               label="Academic Year"
@@ -181,7 +199,7 @@ export function StudentsExportModal({
             label="File Name"
             value={filename}
             onChange={(e) => setFilename(e.target.value)}
-            helperText="Saved automatically with .xlsx extension."
+            helperText={getFilenameHelperText(exportFormat)}
           />
         </div>
 
@@ -203,7 +221,7 @@ export function StudentsExportModal({
             disabled={matchingStudents.length === 0}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Download Excel (.xlsx)
+            {getExportSubmitLabel(exportFormat)}
           </Button>
         </div>
       </form>

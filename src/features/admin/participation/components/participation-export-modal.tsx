@@ -1,10 +1,16 @@
 import * as React from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
+import { ExportFormatSelector } from "@/components/shared/export-format-selector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { Select } from "@/components/ui/select";
-import { downloadExcelWorkbook, type ExcelSheetInput } from "@/lib/excel-export";
+import type { ExportFormat, ExportTableSection } from "@/lib/export-utils";
+import {
+  exportTabularReport,
+  getExportSubmitLabel,
+  getFilenameHelperText,
+} from "@/lib/tabular-export";
 import { formatShortDate } from "@/lib/utils";
 import {
   REGISTRATION_STATUSES,
@@ -71,6 +77,7 @@ export function ParticipationExportModal({
   const [statusScope, setStatusScope] = React.useState(initialStatusFilter);
   const [yearScope, setYearScope] = React.useState("all");
   const [template, setTemplate] = React.useState<ExportTemplate>("full");
+  const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
   const [includeRegistrations, setIncludeRegistrations] = React.useState(true);
   const [includeTeams, setIncludeTeams] = React.useState(true);
   const [filename, setFilename] = React.useState(() =>
@@ -86,6 +93,7 @@ export function ParticipationExportModal({
       setStatusScope(initialStatusFilter);
       setYearScope("all");
       setTemplate("full");
+      setExportFormat("xlsx");
       setIncludeRegistrations(true);
       setIncludeTeams(true);
       setWasManuallyRenamed(false);
@@ -154,7 +162,7 @@ export function ParticipationExportModal({
     event.preventDefault();
     if (!hasSelectedSheet || totalExportRows === 0) return;
 
-    const sheets: ExcelSheetInput[] = [];
+    const sheets: ExportTableSection[] = [];
 
     if (includeRegistrations) {
       if (template === "attendance") {
@@ -292,12 +300,30 @@ export function ParticipationExportModal({
       });
     }
 
-    const baseName = filename.trim().replace(/\.xlsx$/i, "") || "hackhub-registrations";
-    downloadExcelWorkbook(baseName, sheets);
+    const selectedCompetition =
+      hackathonId === "all"
+        ? "All department competitions"
+        : hackathonOptions.find((opt) => opt.value === hackathonId)?.label ??
+          "Selected competition";
+
+    const result = exportTabularReport({
+      filenameBase: filename,
+      fallbackBaseName: "hackhub-registrations",
+      format: exportFormat,
+      sections: sheets,
+      pdfOptions: {
+        title:
+          template === "attendance"
+            ? `${departmentName} - Attendance & Check-In Sheet`
+            : `${departmentName} - Participation Ledger`,
+        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`}`,
+        generatedBy: `${departmentName} (${departmentCode}) Admin Console`,
+      },
+    });
     onExported({
       registrationCount: includeRegistrations ? matchingRegistrations.length : 0,
       teamRowCount: exportedTeamRows,
-      filename: `${baseName}.xlsx`,
+      filename: result.filesLabel,
     });
     onClose();
   };
@@ -306,25 +332,26 @@ export function ParticipationExportModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      ariaLabel="Download Registered Details Excel Sheet"
+      ariaLabel="Download Registered Details Excel or PDF"
       maxWidthClassName="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
         <div className="pr-8 border-b border-border pb-3.5 space-y-1">
           <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
             <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-            Excel Export (.xlsx)
+            Excel (.xlsx) &amp; PDF (.pdf) Export
           </div>
           <h2 className="font-serif text-xl font-medium text-primary">
             Download Registered Details
           </h2>
           <p className="text-xs text-secondary-text">
-            Choose competition filters, sheet layout, and file name for{" "}
+            Choose format, competition filters, layout, and file name for{" "}
             <span className="font-medium text-primary">{departmentName}</span>.
           </p>
         </div>
 
         <div className="space-y-4">
+          <ExportFormatSelector value={exportFormat} onChange={setExportFormat} />
           <Select
             label="Competition"
             options={[
@@ -430,7 +457,7 @@ export function ParticipationExportModal({
               setWasManuallyRenamed(true);
               setFilename(e.target.value);
             }}
-            helperText="Saved automatically with .xlsx extension."
+            helperText={getFilenameHelperText(exportFormat)}
           />
         </div>
 
@@ -453,7 +480,7 @@ export function ParticipationExportModal({
             disabled={!hasSelectedSheet || totalExportRows === 0}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Download Excel (.xlsx)
+            {getExportSubmitLabel(exportFormat)}
           </Button>
         </div>
       </form>

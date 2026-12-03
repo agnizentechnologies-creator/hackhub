@@ -1,15 +1,17 @@
+import {
+  sanitizeDownloadBaseName,
+  triggerBlobDownload,
+  type ExportCellValue,
+  type ExportTableSection,
+} from "./export-utils";
+
 /**
  * Zero-dependency, deterministic OOXML (.xlsx) workbook generator for HackHub Campus.
  * Enforces XML 1.0 sanitization and OWASP spreadsheet formula-injection neutralization.
  */
 
-export type ExcelCellValue = string | number | boolean | null | undefined;
-
-export interface ExcelSheetInput {
-  name: string;
-  headers: readonly string[];
-  rows: ReadonlyArray<ReadonlyArray<ExcelCellValue>>;
-}
+export type ExcelCellValue = ExportCellValue;
+export type ExcelSheetInput = ExportTableSection;
 
 const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -409,21 +411,6 @@ export function downloadExcelWorkbook(
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 
-  const safeBase = filenameBase
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const finalName = `${safeBase || "hackhub-export"}.xlsx`;
-
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.style.display = "none";
-  anchor.href = url;
-  anchor.download = finalName;
-  anchor.rel = "noopener";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  const finalName = `${sanitizeDownloadBaseName(filenameBase, "hackhub-export")}.xlsx`;
+  triggerBlobDownload(blob, finalName);
 }
