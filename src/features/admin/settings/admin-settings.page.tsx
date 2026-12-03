@@ -72,32 +72,38 @@ export function AdminSettingsPage() {
         </Card>
 
         <Card padding="none" className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-accent" aria-hidden="true" />
               <h2 className="text-sm font-semibold text-primary">
-                Department Configuration
+                Department Isolation &amp; Security Policy
               </h2>
             </div>
-            <Badge variant="default">Backend Phase</Badge>
+            <Badge variant="success">Enforced</Badge>
           </div>
-          <div className="px-5 py-4 text-xs text-secondary-text leading-relaxed">
-            Department-specific competition templates, submission guidelines, and default eligibility rules for {adminDepartment?.name ?? "your department"} will be configurable here once Supabase integration is connected.
+          <div className="px-5 py-4 text-xs text-secondary-text leading-relaxed space-y-1.5">
+            <p>
+              All competitions, student rosters, teams, and participation exports in this console are strictly scoped to{" "}
+              <span className="font-medium text-primary">{departmentLabel}</span> via PostgreSQL Row-Level Security.
+            </p>
+            <p>
+              Administrator sessions use isolated browser storage keys, hCaptcha login verification, strict Content Security Policy headers, and formula-sanitized Excel/PDF exports.
+            </p>
           </div>
         </Card>
 
         <Card padding="none" className="overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/45 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-accent" aria-hidden="true" />
               <h2 className="text-sm font-semibold text-primary">
-                Notification Preferences
+                Operational Activity Alerts
               </h2>
             </div>
-            <Badge variant="default">Backend Phase</Badge>
+            <Badge variant="primary">Active</Badge>
           </div>
           <div className="px-5 py-4 text-xs text-secondary-text leading-relaxed">
-            Administrative alert thresholds for closing registration deadlines and student announcements will appear here.
+            Closing registration deadlines (within 7 days), pending team invitations, and latest student entries are surfaced live in the Notifications &amp; Activity view.
           </div>
         </Card>
       </div>

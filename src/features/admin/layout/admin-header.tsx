@@ -65,7 +65,7 @@ export function AdminHeader({
   const initials = getInitials(adminName, adminEmail);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface/90 backdrop-blur-md px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6">
       {/* Left: Mobile drawer trigger + Breadcrumbs & Page Title */}
       <div className="flex items-center gap-3 min-w-0">
         <button

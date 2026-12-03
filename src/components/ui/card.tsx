@@ -35,7 +35,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          "rounded-lg border transition-all duration-150",
+          "rounded-lg border transition-colors duration-150",
           tone === "primary"
             ? "bg-surface shadow-[2px_2px_0px_0px_rgba(35,31,32,0.07)]"
             : "bg-muted/60",

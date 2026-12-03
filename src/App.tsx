@@ -1,16 +1,19 @@
+import { RouterProvider } from "react-router-dom";
 import { Providers } from "@/app/providers";
 import { appRouter } from "@/app/router";
-import { RouterProvider } from "react-router-dom";
+import { ErrorBoundary } from "@/components/shared/error-boundary";
 
 /**
  * Application root.
- * Wires together the design-system providers and React Router.
+ * Wires together error boundary, design-system providers, and React Router.
  */
 export default function App() {
   return (
-    <Providers>
-      <RouterProvider router={appRouter} />
-    </Providers>
+    <ErrorBoundary portalLabel="HackHub Campus · Student Portal">
+      <Providers>
+        <RouterProvider router={appRouter} />
+      </Providers>
+    </ErrorBoundary>
   );
 }
 

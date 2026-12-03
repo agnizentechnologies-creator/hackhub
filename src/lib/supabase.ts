@@ -22,11 +22,20 @@ export function validateSupabaseEnv(
     );
   }
 
+  let parsed: URL;
   try {
-    new URL(trimmedUrl);
+    parsed = new URL(trimmedUrl);
   } catch {
     throw new Error(
       `Invalid VITE_SUPABASE_URL ("${trimmedUrl}"). Expected a valid https:// Supabase project URL.`,
+    );
+  }
+
+  const isLocalhost =
+    parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  if (parsed.protocol !== "https:" && !isLocalhost) {
+    throw new Error(
+      "Insecure VITE_SUPABASE_URL protocol. Supabase connections must use https:// outside localhost.",
     );
   }
 

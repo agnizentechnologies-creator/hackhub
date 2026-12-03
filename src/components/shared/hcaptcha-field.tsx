@@ -13,54 +13,67 @@ export interface HCaptchaFieldProps {
 
 /**
  * Reusable hCaptcha challenge widget for authentication forms.
- * Captcha tokens are single-use; callers should invoke `ref.current?.reset()`
- * after any failed submission.
+ * Memoized and ref-stabilized so keystrokes in parent forms never trigger
+ * widget re-mounts or visual flicker.
  */
-export const HCaptchaField = React.forwardRef<HCaptchaFieldHandle, HCaptchaFieldProps>(
-  function HCaptchaField({ onTokenChange, error }, ref) {
-    const captchaRef = React.useRef<HCaptcha | null>(null);
-    const [widgetError, setWidgetError] = React.useState<string | null>(null);
-    const siteKey = getHCaptchaSiteKey();
+export const HCaptchaField = React.memo(
+  React.forwardRef<HCaptchaFieldHandle, HCaptchaFieldProps>(
+    function HCaptchaField({ onTokenChange, error }, ref) {
+      const captchaRef = React.useRef<HCaptcha | null>(null);
+      const onTokenChangeRef = React.useRef(onTokenChange);
+      React.useEffect(() => {
+        onTokenChangeRef.current = onTokenChange;
+      }, [onTokenChange]);
 
-    React.useImperativeHandle(
-      ref,
-      () => ({
-        reset() {
-          setWidgetError(null);
-          onTokenChange(null);
-          captchaRef.current?.resetCaptcha();
-        },
-      }),
-      [onTokenChange],
-    );
+      const [widgetError, setWidgetError] = React.useState<string | null>(null);
+      const siteKey = getHCaptchaSiteKey();
 
-    const displayedError = error || widgetError;
+      React.useImperativeHandle(
+        ref,
+        () => ({
+          reset() {
+            setWidgetError(null);
+            onTokenChangeRef.current(null);
+            captchaRef.current?.resetCaptcha();
+          },
+        }),
+        [],
+      );
 
-    return (
-      <div className="space-y-1.5">
-        <div className="flex justify-center sm:justify-start overflow-x-auto">
-          <HCaptcha
-            ref={captchaRef}
-            sitekey={siteKey}
-            onVerify={(token) => {
-              setWidgetError(null);
-              onTokenChange(token);
-            }}
-            onExpire={() => {
-              onTokenChange(null);
-            }}
-            onError={() => {
-              onTokenChange(null);
-              setWidgetError("Security verification failed to load. Please refresh and try again.");
-            }}
-          />
+      const handleVerify = React.useCallback((token: string) => {
+        setWidgetError(null);
+        onTokenChangeRef.current(token);
+      }, []);
+
+      const handleExpire = React.useCallback(() => {
+        onTokenChangeRef.current(null);
+      }, []);
+
+      const handleError = React.useCallback(() => {
+        onTokenChangeRef.current(null);
+        setWidgetError("Security verification failed to load. Please refresh and try again.");
+      }, []);
+
+      const displayedError = error || widgetError;
+
+      return (
+        <div className="space-y-1.5">
+          <div className="flex justify-center sm:justify-start overflow-x-auto">
+            <HCaptcha
+              ref={captchaRef}
+              sitekey={siteKey}
+              onVerify={handleVerify}
+              onExpire={handleExpire}
+              onError={handleError}
+            />
+          </div>
+          {displayedError && (
+            <p role="alert" className="text-xs text-danger">
+              {displayedError}
+            </p>
+          )}
         </div>
-        {displayedError && (
-          <p role="alert" className="text-xs text-danger">
-            {displayedError}
-          </p>
-        )}
-      </div>
-    );
-  },
+      );
+    },
+  ),
 );

@@ -31,11 +31,22 @@ export function AdminDashboardPage() {
   const { adminDepartment } = useAdminAuth();
   const {
     data: hackathons = [],
+    isLoading: isHackathonsLoading,
     isError: isHackathonsError,
     error: hackathonsError,
   } = useAdminDepartmentHackathons();
-  const { data: students = [] } = useAdminDepartmentStudents();
-  const { data: registrations = [] } = useAdminDepartmentRegistrations();
+  const {
+    data: students = [],
+    isLoading: isStudentsLoading,
+    isError: isStudentsError,
+    error: studentsError,
+  } = useAdminDepartmentStudents();
+  const {
+    data: registrations = [],
+    isLoading: isRegistrationsLoading,
+    isError: isRegistrationsError,
+    error: registrationsError,
+  } = useAdminDepartmentRegistrations();
 
   const publishedHackathons = hackathons.filter((h) => h.status === "Published");
   const draftHackathons = hackathons.filter((h) => h.status === "Draft");
@@ -50,48 +61,81 @@ export function AdminDashboardPage() {
     {
       id: "total-hackathons",
       label: "Total Hackathons",
-      value: hackathons.length,
-      caption:
-        hackathons.length === 0
-          ? "No competitions created yet"
-          : `${draftHackathons.length} draft · ${publishedHackathons.length} published`,
+      value: isHackathonsLoading || isHackathonsError ? null : hackathons.length,
+      caption: isHackathonsError
+        ? "Unable to load competitions"
+        : isHackathonsLoading
+          ? "Loading department catalog…"
+          : hackathons.length === 0
+            ? "No competitions created yet"
+            : `${draftHackathons.length} draft · ${publishedHackathons.length} published`,
       icon: Trophy,
       tone: "indigo",
     },
     {
       id: "published-hackathons",
       label: "Published Hackathons",
-      value: publishedHackathons.length,
-      caption:
-        publishedHackathons.length === 0
-          ? "No published listings"
-          : "Visible to eligible students",
+      value: isHackathonsLoading || isHackathonsError ? null : publishedHackathons.length,
+      caption: isHackathonsError
+        ? "Sync failed"
+        : isHackathonsLoading
+          ? "Checking published listings…"
+          : publishedHackathons.length === 0
+            ? "No published listings"
+            : "Visible to eligible students",
       icon: Globe,
       tone: "emerald",
     },
     {
       id: "total-registrations",
       label: "Active Registrations",
-      value: activeRegistrations.length,
-      caption:
-        registrations.length === 0
-          ? "No registration records"
-          : `${completedRegistrations.length} completed · ${registrations.length} total`,
+      value:
+        isRegistrationsLoading || isRegistrationsError
+          ? null
+          : activeRegistrations.length,
+      caption: isRegistrationsError
+        ? "Unable to load registrations"
+        : isRegistrationsLoading
+          ? "Loading participation ledger…"
+          : registrations.length === 0
+            ? "No registration records"
+            : `${completedRegistrations.length} completed · ${registrations.length} total`,
       icon: ClipboardCheck,
       tone: "violet",
     },
     {
       id: "active-students",
       label: "Department Students",
-      value: students.length,
-      caption:
-        students.length === 0
-          ? "No student records synced"
-          : `In ${adminDepartment?.name ?? "department"}`,
+      value: isStudentsLoading || isStudentsError ? null : students.length,
+      caption: isStudentsError
+        ? "Unable to load roster"
+        : isStudentsLoading
+          ? "Loading student roster…"
+          : students.length === 0
+            ? "No student records synced"
+            : `In ${adminDepartment?.name ?? "department"}`,
       icon: Users,
       tone: "amber",
     },
   ];
+
+  const loadErrors = [
+    isHackathonsError
+      ? hackathonsError instanceof Error
+        ? hackathonsError.message
+        : "Unable to load department hackathons."
+      : null,
+    isRegistrationsError
+      ? registrationsError instanceof Error
+        ? registrationsError.message
+        : "Unable to load student registrations."
+      : null,
+    isStudentsError
+      ? studentsError instanceof Error
+        ? studentsError.message
+        : "Unable to load department students."
+      : null,
+  ].filter((msg): msg is string => Boolean(msg));
 
   const upcomingDeadlines = [...publishedHackathons]
     .sort((a, b) => Date.parse(a.registrationDeadline) - Date.parse(b.registrationDeadline))
@@ -110,17 +154,17 @@ export function AdminDashboardPage() {
         className="mb-0 pb-3 border-b-2 border-primary/80"
       />
 
-      {isHackathonsError && (
+      {loadErrors.length > 0 && (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-md border border-[#E0B1B1] bg-[#FAEDED] px-4 py-3 text-xs text-danger"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            {hackathonsError instanceof Error
-              ? hackathonsError.message
-              : "Unable to load department hackathons."}
-          </span>
+          <div className="space-y-0.5">
+            {loadErrors.map((msg) => (
+              <p key={msg}>{msg}</p>
+            ))}
+          </div>
         </div>
       )}
 
@@ -218,12 +262,25 @@ export function AdminDashboardPage() {
                     <p className="font-medium text-primary truncate">
                       {reg.student?.fullName ?? "Student"}{" "}
                       <span className="font-mono text-secondary-text font-normal tabular-nums">
-                        ({reg.student?.registerNumber ?? "—"})
+                        ({reg.student?.studentUid || reg.student?.registerNumber || "—"})
                       </span>
                     </p>
-                    <p className="text-secondary-text truncate">
-                      {reg.hackathon?.title ?? "Competition"} · {reg.registrationStatus}
-                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-secondary-text">
+                      <span className="truncate">{reg.hackathon?.title ?? "Competition"}</span>
+                      <Badge
+                        variant={
+                          reg.registrationStatus === "registered"
+                            ? "success"
+                            : reg.registrationStatus === "cancelled"
+                              ? "danger"
+                              : reg.registrationStatus === "completed"
+                                ? "primary"
+                                : "warning"
+                        }
+                      >
+                        {reg.registrationStatus}
+                      </Badge>
+                    </div>
                   </div>
                   <span className="shrink-0 font-mono font-medium text-primary tabular-nums">
                     {formatShortDate(reg.registeredAt)}

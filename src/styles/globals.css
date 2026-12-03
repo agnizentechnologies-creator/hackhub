@@ -62,38 +62,39 @@
   text-wrap: balance;
 }
 
-/* Base reset + document styles */
-html {
-  @apply antialiased;
-  text-size-adjust: 100%;
-  background-color: #F3EDE0;
-}
+/* Layered base styles so Tailwind utilities (e.g. focus-visible:outline-none on inputs) apply cleanly without ring/outline flicker */
+@layer base {
+  html {
+    @apply antialiased;
+    text-size-adjust: 100%;
+    background-color: #F3EDE0;
+  }
 
-body {
-  @apply bg-background text-primary font-sans;
-  margin: 0;
-  font-feature-settings: "cv01", "cv02", "cv03";
-  font-variant-numeric: proportional-nums;
-}
+  body {
+    @apply bg-background text-primary font-sans;
+    margin: 0;
+    font-feature-settings: "cv01", "cv02", "cv03";
+    font-variant-numeric: proportional-nums;
+  }
 
-a {
-  color: #8B3A2B;
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
+  a {
+    color: #8B3A2B;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
 
-a:hover {
-  color: #231F20;
-}
+  a:hover {
+    color: #231F20;
+  }
 
-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
 
-/* Accessible baseline focus indicator for all keyboard-focusable controls */
-:focus-visible {
-  outline: 2px solid #8B3A2B;
-  outline-offset: 2px;
+  :focus-visible {
+    outline: 2px solid #8B3A2B;
+    outline-offset: 2px;
+  }
 }

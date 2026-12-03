@@ -21,15 +21,15 @@ const QUICK_ACTIONS = [
   {
     id: "view-students",
     label: "Student Directory",
-    description: "Inspect roster and export Excel",
+    description: "Inspect roster & export Excel / PDF",
     href: "/admin/students",
     icon: Users,
     iconClass: "border border-border bg-muted text-primary",
   },
   {
     id: "view-participation",
-    label: "Participation & Excel",
-    description: "Download registered details (.xlsx)",
+    label: "Participation Reports",
+    description: "Download registered details (.xlsx / .pdf)",
     href: "/admin/participation",
     icon: ClipboardCheck,
     iconClass: "border border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",

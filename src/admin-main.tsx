@@ -5,11 +5,14 @@ import { RouterProvider } from "react-router-dom";
 import "./index.css";
 import { AdminProviders } from "@/app/admin-providers";
 import { adminRouter } from "@/app/admin-router";
+import { ErrorBoundary } from "@/components/shared/error-boundary";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AdminProviders>
-      <RouterProvider router={adminRouter} />
-    </AdminProviders>
+    <ErrorBoundary portalLabel="HackHub Campus · Admin Console">
+      <AdminProviders>
+        <RouterProvider router={adminRouter} />
+      </AdminProviders>
+    </ErrorBoundary>
   </StrictMode>,
 );

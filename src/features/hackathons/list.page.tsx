@@ -77,13 +77,37 @@ export function HackathonsList() {
     sortBy: INITIAL_HACKATHON_FILTERS.sortBy,
   });
 
+  const urlQuery = searchParams.get("q") ?? "";
+  const [searchInput, setSearchInput] = React.useState(urlQuery);
+  const [prevUrlQuery, setPrevUrlQuery] = React.useState(urlQuery);
+  if (urlQuery !== prevUrlQuery) {
+    setPrevUrlQuery(urlQuery);
+    setSearchInput(urlQuery);
+  }
+  const deferredSearch = React.useDeferredValue(searchInput);
+
+  React.useEffect(() => {
+    if (searchInput === urlQuery) return;
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (!searchInput) {
+        next.delete("q");
+      } else {
+        next.set("q", searchInput);
+      }
+      setPrevUrlQuery(searchInput);
+      setSearchParams(next, { replace: true });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, urlQuery, searchParams, setSearchParams]);
+
   const filters: HackathonFilters = React.useMemo(
     () => ({
-      search: searchParams.get("q") ?? "",
+      search: deferredSearch,
       category: searchParams.get("category") ?? "all",
       ...localFilters,
     }),
-    [searchParams, localFilters],
+    [deferredSearch, searchParams, localFilters],
   );
 
   const categories = React.useMemo(
@@ -145,17 +169,23 @@ export function HackathonsList() {
       statuses: [],
       sortBy: INITIAL_HACKATHON_FILTERS.sortBy,
     });
+    setSearchInput("");
+    setPrevUrlQuery("");
     setSearchParams({}, { replace: true });
     setSavedOnly(false);
   }, [setSearchParams]);
 
   const activeFilterChips: Array<{ id: string; label: string; onRemove: () => void }> = [];
 
-  if (filters.search.trim()) {
+  if (searchInput.trim()) {
     activeFilterChips.push({
       id: "search",
-      label: `Search: "${filters.search.trim()}"`,
-      onRemove: () => updateUrlParam("q", ""),
+      label: `Search: "${searchInput.trim()}"`,
+      onRemove: () => {
+        setSearchInput("");
+        setPrevUrlQuery("");
+        updateUrlParam("q", "");
+      },
     });
   }
   if (filters.category !== "all") {
@@ -279,16 +309,20 @@ export function HackathonsList() {
               id="directory-hackathon-search"
               name="q"
               type="search"
-              value={filters.search}
-              onChange={(event) => updateUrlParam("q", event.target.value)}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search hackathons, organizers, or keywords..."
               aria-label="Search competitions, organizers, or keywords"
               className="flex h-9 w-full rounded-lg bg-transparent pl-9 pr-8 py-1.5 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
             />
-            {filters.search && (
+            {searchInput && (
               <button
                 type="button"
-                onClick={() => updateUrlParam("q", "")}
+                onClick={() => {
+                  setSearchInput("");
+                  setPrevUrlQuery("");
+                  updateUrlParam("q", "");
+                }}
                 aria-label="Clear search"
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-secondary-text hover:bg-muted hover:text-primary transition-colors cursor-pointer"
               >

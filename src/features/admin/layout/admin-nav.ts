@@ -1,4 +1,6 @@
 import type { ElementType } from "react";
+import type { Hackathon } from "@/features/hackathons/types";
+import type { HackathonTeam } from "@/features/teams/types";
 import {
   BarChart3,
   Bell,
@@ -74,7 +76,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   {
     id: "notifications",
     label: "Notifications",
-    title: "Notifications & Announcements",
+    title: "Notifications & Activity",
     breadcrumb: "Notifications",
     href: "/admin/notifications",
     icon: Bell,
@@ -101,4 +103,35 @@ export function getAdminRouteMeta(pathname: string): {
     item.exact ? pathname === item.href : pathname.startsWith(item.href),
   );
   return matched ?? ADMIN_NAV_ITEMS[0];
+}
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Returns published competitions whose registration deadline falls within the next 7 days.
+ */
+export function getHackathonsClosingSoon(
+  hackathons: readonly Hackathon[],
+  nowMs: number,
+): Hackathon[] {
+  return hackathons.filter((h) => {
+    if (h.status !== "Published") return false;
+    const deadlineMs = Date.parse(h.registrationDeadline);
+    return (
+      !Number.isNaN(deadlineMs) &&
+      deadlineMs >= nowMs &&
+      deadlineMs - nowMs <= SEVEN_DAYS_MS
+    );
+  });
+}
+
+/**
+ * Returns department teams that currently have at least one pending invitation.
+ */
+export function getTeamsWithPendingInvites(
+  teams: readonly HackathonTeam[],
+): HackathonTeam[] {
+  return teams.filter((team) =>
+    team.members.some((member) => member.status === "pending"),
+  );
 }
