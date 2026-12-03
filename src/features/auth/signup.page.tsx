@@ -191,7 +191,7 @@ export function Signup() {
   };
 
   return (
-    <section className="flex min-h-[calc(100svh-7rem)] items-center justify-center py-6 sm:py-10">
+    <section className="flex min-h-[calc(100svh-7rem)] items-start sm:items-center justify-center py-6 sm:py-10">
       <div className="w-full max-w-[520px]">
         <Card padding="none" className="overflow-hidden">
           <CardHeader className="px-6 pt-7 pb-5 sm:px-8 sm:pt-8 border-b border-border bg-surface">

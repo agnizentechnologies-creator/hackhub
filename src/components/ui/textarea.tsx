@@ -37,7 +37,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           required={required}
           rows={rows}
           className={cn(
-            "flex w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent disabled:cursor-not-allowed disabled:bg-muted/75 disabled:text-secondary-text/80 disabled:hover:border-border",
+            "flex w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-base sm:text-sm text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent disabled:cursor-not-allowed disabled:bg-muted/75 disabled:text-secondary-text/80 disabled:hover:border-border",
             error && "border-danger hover:border-danger focus-visible:border-danger focus-visible:ring-danger/20",
             className,
           )}

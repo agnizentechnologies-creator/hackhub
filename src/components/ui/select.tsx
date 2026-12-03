@@ -66,7 +66,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             required={required}
             value={value}
             className={cn(
-              "flex h-10 w-full appearance-none rounded-lg border border-border bg-surface pl-3.5 pr-9 py-2 text-sm text-primary transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent disabled:cursor-not-allowed disabled:bg-muted/75 disabled:text-secondary-text/80 disabled:hover:border-border cursor-pointer",
+              "flex h-10 w-full appearance-none rounded-lg border border-border bg-surface pl-3.5 pr-9 py-2 text-base sm:text-sm text-primary transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent disabled:cursor-not-allowed disabled:bg-muted/75 disabled:text-secondary-text/80 disabled:hover:border-border cursor-pointer",
               isPlaceholderSelected && "text-secondary-text/70",
               error && "border-danger hover:border-danger focus-visible:border-danger focus-visible:ring-danger/20",
               className,

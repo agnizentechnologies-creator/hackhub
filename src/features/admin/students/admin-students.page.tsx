@@ -116,7 +116,7 @@ export function AdminStudentsPage() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by student name, register number, or email..."
             aria-label="Search department students"
-            className="flex h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
+            className="flex h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-base sm:text-sm text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
           />
         </div>
 

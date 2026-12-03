@@ -313,7 +313,7 @@ export function HackathonsList() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search hackathons, organizers, or keywords..."
               aria-label="Search competitions, organizers, or keywords"
-              className="flex h-9 w-full rounded-lg bg-transparent pl-9 pr-8 py-1.5 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
+              className="flex h-9 w-full rounded-lg bg-transparent pl-9 pr-8 py-1.5 text-base sm:text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
             />
             {searchInput && (
               <button

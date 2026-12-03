@@ -15,7 +15,9 @@ export interface ModalShellProps {
 
 /**
  * Accessible controlled modal dialog with Escape dismissal, backdrop click,
- * focus trapping, and focus restoration.
+ * focus trapping, and focus restoration. Uses a ref for `onClose` so parent
+ * state updates (such as typing in modal inputs) never re-run the focus effect
+ * or dismiss mobile virtual keyboards.
  */
 export function ModalShell({
   open,
@@ -27,6 +29,11 @@ export function ModalShell({
 }: ModalShellProps) {
   const panelRef = React.useRef<HTMLDivElement>(null);
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
+  const onCloseRef = React.useRef(onClose);
+
+  React.useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -38,7 +45,7 @@ export function ModalShell({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -69,7 +76,7 @@ export function ModalShell({
         previousFocusRef.current = null;
       });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -79,24 +86,24 @@ export function ModalShell({
       aria-modal="true"
       aria-labelledby={labelledBy}
       aria-label={!labelledBy ? ariaLabel : undefined}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) onCloseRef.current();
       }}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
         className={cn(
-          "relative w-full max-h-[94dvh] sm:max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border bg-surface shadow-xl focus:outline-none",
+          "relative w-full max-h-[90dvh] sm:max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border bg-surface shadow-xl focus:outline-none",
           maxWidthClassName,
         )}
       >
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => onCloseRef.current()}
           aria-label="Close dialog"
-          className="absolute right-3.5 top-3.5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface/90 text-secondary-text shadow-xs border border-border/60 hover:bg-muted hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="absolute right-3.5 top-3.5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface text-secondary-text shadow-xs border border-border/60 hover:bg-muted hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>

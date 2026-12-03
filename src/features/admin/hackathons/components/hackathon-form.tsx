@@ -450,7 +450,7 @@ export function HackathonForm({
                 readOnly
                 disabled
                 value={`${department.name} (${department.code})`}
-                className="flex h-10 w-full rounded-md border border-border bg-muted px-3 pr-9 py-2 text-sm font-medium text-primary cursor-not-allowed"
+                className="flex h-10 w-full rounded-md border border-border bg-muted px-3 pr-9 py-2 text-base sm:text-sm font-medium text-primary cursor-not-allowed"
               />
               <Lock
                 className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-text"

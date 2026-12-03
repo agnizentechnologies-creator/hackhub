@@ -158,7 +158,7 @@ export function FilterSidebar({
                   onUpdate((prev) => ({ ...prev, city: event.target.value }))
                 }
                 placeholder="e.g. Bengaluru"
-                className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/30 focus-visible:outline-none focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
+                className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-base sm:text-xs text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/30 focus-visible:outline-none focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
               />
             </div>
 
@@ -174,7 +174,7 @@ export function FilterSidebar({
                   onUpdate((prev) => ({ ...prev, state: event.target.value }))
                 }
                 placeholder="e.g. Karnataka"
-                className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/30 focus-visible:outline-none focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
+                className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-base sm:text-xs text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/30 focus-visible:outline-none focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
               />
             </div>
 
@@ -256,7 +256,7 @@ export function FilterSidebar({
                 onUpdate((prev) => ({ ...prev, organizer: event.target.value }))
               }
               placeholder="Company, club, or college"
-              className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/30 focus-visible:outline-none focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
+              className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-base sm:text-xs text-primary placeholder:text-secondary-text/70 transition-colors duration-150 hover:border-primary/30 focus-visible:outline-none focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:border-accent"
             />
             {availableOrganizers.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-0.5">

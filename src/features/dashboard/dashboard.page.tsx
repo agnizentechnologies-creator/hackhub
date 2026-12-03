@@ -574,7 +574,7 @@ export function StudentDashboard() {
                   onChange={(event) => setQuickSearch(event.target.value)}
                   placeholder="Search hackathons, organizers, or domains..."
                   aria-label="Quick search hackathons"
-                  className="flex h-9 w-full rounded bg-transparent pl-9 pr-3 py-1.5 text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
+                  className="flex h-9 w-full rounded bg-transparent pl-9 pr-3 py-1.5 text-base sm:text-sm text-primary placeholder:text-secondary-text/70 focus-visible:outline-none focus-visible:bg-background/70"
                 />
               </div>
               <Button type="submit" variant="primary" size="sm" className="h-9 px-4">
