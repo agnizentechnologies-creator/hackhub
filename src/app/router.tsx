@@ -38,6 +38,21 @@ const StudentDashboard = React.lazy(() =>
     default: m.StudentDashboard,
   })),
 );
+const PrivacyPolicyPage = React.lazy(() =>
+  import("@/features/legal/legal-pages").then((m) => ({
+    default: m.PrivacyPolicyPage,
+  })),
+);
+const TermsOfUsePage = React.lazy(() =>
+  import("@/features/legal/legal-pages").then((m) => ({
+    default: m.TermsOfUsePage,
+  })),
+);
+const AboutContactPage = React.lazy(() =>
+  import("@/features/legal/legal-pages").then((m) => ({
+    default: m.AboutContactPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -62,6 +77,9 @@ const routes = [
     element: <AppLayout />,
     children: [
       { path: "hackathons", element: withSuspense(<HackathonsList />) },
+      { path: "privacy", element: withSuspense(<PrivacyPolicyPage />) },
+      { path: "terms", element: withSuspense(<TermsOfUsePage />) },
+      { path: "about", element: withSuspense(<AboutContactPage />) },
       {
         element: <RedirectIfStudentAuthenticated />,
         children: [

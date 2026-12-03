@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { Navbar } from "@/components/navigation/navbar";
+import { AdBannerSlot } from "@/components/shared/ad-banner-slot";
 import { HeroSection } from "./sections/hero-section";
 import { FeaturesSection } from "./sections/features-section";
 import { HowItWorksSection } from "./sections/how-it-works-section";
@@ -32,6 +33,10 @@ export function LandingPage() {
         <HowItWorksSection />
         <HackathonPreviewSection />
         <FeaturesSection />
+        <AdBannerSlot
+          slotId={import.meta.env.VITE_ADSENSE_LANDING_SLOT}
+          className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-6"
+        />
         <CTASection />
         <FooterSection />
       </main>

@@ -5,7 +5,7 @@ export function FooterSection() {
   return (
     <footer className="border-t-2 border-primary bg-[#231F20] text-[#E9E0CE]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-12 pb-9 sm:pt-14 sm:pb-10">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:gap-12 mb-10">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:gap-12 mb-10">
           <div className="col-span-2 sm:col-span-1 space-y-3">
             <Link to="/" className="inline-flex items-center gap-2.5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-white/20 bg-accent font-mono text-xs font-semibold text-white">
@@ -69,6 +69,38 @@ export function FooterSection() {
                   className="text-sm text-[#FBF8F1] hover:text-[#D6B4AA] transition-colors"
                 >
                   Create Account
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="font-mono text-xs font-medium text-[#BFB5A2] mb-3.5 uppercase tracking-wider">
+              Policies
+            </h4>
+            <ul className="space-y-2.5">
+              <li>
+                <Link
+                  to="/about"
+                  className="text-sm text-[#FBF8F1] hover:text-[#D6B4AA] transition-colors"
+                >
+                  About &amp; Contact
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/privacy"
+                  className="text-sm text-[#FBF8F1] hover:text-[#D6B4AA] transition-colors"
+                >
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/terms"
+                  className="text-sm text-[#FBF8F1] hover:text-[#D6B4AA] transition-colors"
+                >
+                  Terms of Use
                 </Link>
               </li>
             </ul>

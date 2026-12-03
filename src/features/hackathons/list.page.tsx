@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertCircle, Bookmark, Compass, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AdBannerSlot } from "@/components/shared/ad-banner-slot";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -702,6 +703,11 @@ export function HackathonsList() {
             : undefined
         }
         onClose={() => setSelectedHackathon(null)}
+      />
+
+      <AdBannerSlot
+        slotId={import.meta.env.VITE_ADSENSE_DIRECTORY_SLOT}
+        className="pt-2"
       />
     </section>
   );
