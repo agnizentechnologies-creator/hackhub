@@ -189,8 +189,9 @@ export function HackathonDetailsDialog({
 
   const prizePool = hackathon.prizePool?.trim();
   const prizeDetails = hackathon.prizeDetails?.trim();
-  const safeEventUrl = sanitizeExternalUrl(hackathon.eventUrl);
-  const safeRegistrationUrl = sanitizeExternalUrl(hackathon.registrationUrl);
+  const safeOfficialUrl = sanitizeExternalUrl(
+    hackathon.eventUrl ?? hackathon.registrationUrl,
+  );
 
   return (
     <ModalShell
@@ -283,20 +284,15 @@ export function HackathonDetailsDialog({
               Organizer: <span className="font-medium text-primary">{organizer}</span>
             </span>
           </div>
-          {shortDesc && (
-            <p className="text-sm sm:text-[15px] font-medium text-primary leading-relaxed break-words">
-              {shortDesc}
-            </p>
-          )}
-          {fullDesc ? (
+          {(fullDesc || shortDesc) ? (
             <p className="text-sm text-secondary-text leading-relaxed whitespace-pre-line break-words">
-              {fullDesc}
+              {fullDesc || shortDesc}
             </p>
-          ) : !shortDesc ? (
+          ) : (
             <p className="text-sm text-secondary-text italic">
               No detailed description provided.
             </p>
-          ) : null}
+          )}
         </section>
 
         {/* 3. Event Information Grid */}
@@ -621,51 +617,27 @@ export function HackathonDetailsDialog({
           )}
         </section>
 
-        {/* 5. Dedicated External Links Section */}
-        {(safeEventUrl || (safeRegistrationUrl && discovery.isRegistrationOpen)) && (
+        {/* 5. Official Link Section */}
+        {safeOfficialUrl && (
           <section className="p-5 sm:px-7 sm:py-5 space-y-3 bg-surface">
             <h3 className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
-              External Links
+              Official Link
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {safeEventUrl && (
-                <a
-                  href={safeEventUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(
-                    getButtonClassName({ variant: "secondary", size: "md" }),
-                    "justify-between w-full",
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Globe className="w-4 h-4 shrink-0 text-accent" aria-hidden="true" />
-                    Official Event Page
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0 text-secondary-text" aria-hidden="true" />
-                </a>
+            <a
+              href={safeOfficialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                getButtonClassName({ variant: "secondary", size: "md" }),
+                "justify-between w-full sm:w-auto sm:min-w-[240px]",
               )}
-              {safeRegistrationUrl && discovery.isRegistrationOpen && (
-                <a
-                  href={safeRegistrationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(
-                    getButtonClassName({
-                      variant: onRegisterInternal && !registration ? "outline" : "primary",
-                      size: "md",
-                    }),
-                    "justify-between w-full",
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    External Registration
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                </a>
-              )}
-            </div>
+            >
+              <span className="inline-flex items-center gap-2">
+                <Globe className="w-4 h-4 shrink-0 text-accent" aria-hidden="true" />
+                Official Link
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0 text-secondary-text" aria-hidden="true" />
+            </a>
           </section>
         )}
 

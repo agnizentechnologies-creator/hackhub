@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, Clock, ExternalLink, Globe, GraduationCap, MapPin, Trophy, Users } from "lucide-react";
+import { Bookmark, Calendar, Clock, Globe, GraduationCap, MapPin, Trophy, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, getButtonClassName } from "@/components/ui/button";
 import { getDepartmentById } from "@/features/departments";
@@ -79,8 +79,9 @@ export function HackathonCard({
   const showCompetitionType =
     Boolean(competitionType) &&
     competitionType.toLowerCase() !== (category ?? "").toLowerCase();
-  const safeEventUrl = sanitizeExternalUrl(hackathon.eventUrl);
-  const safeRegistrationUrl = sanitizeExternalUrl(hackathon.registrationUrl);
+  const safeOfficialUrl = sanitizeExternalUrl(
+    hackathon.eventUrl ?? hackathon.registrationUrl,
+  );
   const eligibilitySummary = hackathon.openToAllDepartmentStudents
     ? "All Years"
     : hackathon.eligibleYears.length > 0
@@ -168,9 +169,9 @@ export function HackathonCard({
           </div>
         </div>
 
-        {(hackathon.shortDescription || hackathon.description) && (
+        {(hackathon.description || hackathon.shortDescription) && (
           <p className="text-[13px] text-secondary-text leading-relaxed line-clamp-2">
-            {hackathon.shortDescription || hackathon.description}
+            {hackathon.description || hackathon.shortDescription}
           </p>
         )}
 
@@ -218,32 +219,21 @@ export function HackathonCard({
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
-            variant={safeRegistrationUrl && discovery.isRegistrationOpen ? "secondary" : "primary"}
+            variant="primary"
             size="sm"
             onClick={() => (onViewDetails ?? onRegister)?.(hackathon)}
           >
             View Details
           </Button>
-          {safeEventUrl && (
+          {safeOfficialUrl && (
             <a
-              href={safeEventUrl}
+              href={safeOfficialUrl}
               target="_blank"
               rel="noopener noreferrer"
               className={getButtonClassName({ variant: "outline", size: "sm" })}
             >
               <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Website
-            </a>
-          )}
-          {safeRegistrationUrl && discovery.isRegistrationOpen && (
-            <a
-              href={safeRegistrationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={getButtonClassName({ variant: "primary", size: "sm" })}
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Register
+              Official Link
             </a>
           )}
         </div>

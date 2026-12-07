@@ -55,20 +55,75 @@ export function formatShortDate(value: string): string {
   }).format(timestamp);
 }
 
+function isDisallowedHostname(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || !host.includes(".")) {
+    return true;
+  }
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+  if (
+    host === "::1" ||
+    host === "::" ||
+    host.startsWith("fe80:") ||
+    host.startsWith("fc") ||
+    host.startsWith("fd")
+  ) {
+    return true;
+  }
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasUnsafeUrlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Validates and normalizes an external HTTP/HTTPS URL.
- * Rejects empty values, malformed URLs, and unsafe schemes (e.g. javascript:, data:, file:).
+ * Rejects empty values, malformed URLs, embedded credentials, loopback/private IPs,
+ * and unsafe schemes (e.g. javascript:, data:, file:).
  */
 export function sanitizeExternalUrl(value?: string | null): string | null {
   const trimmed = value?.trim();
-  if (!trimmed) return null;
+  if (!trimmed || trimmed.length > 1024) return null;
+  if (hasUnsafeUrlChars(trimmed)) return null;
 
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return null;
     }
-    if (!parsed.hostname) {
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    if (!parsed.hostname || isDisallowedHostname(parsed.hostname)) {
       return null;
     }
     return parsed.href;

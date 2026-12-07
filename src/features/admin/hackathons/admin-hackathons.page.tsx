@@ -129,7 +129,14 @@ export function AdminHackathonsPage() {
     }
   };
 
-  const renderRowActions = (item: Hackathon) => (
+  const renderRowActions = (item: Hackathon) => {
+    const regDeadlineMs = Date.parse(`${item.registrationDeadline}T23:59:59.999Z`);
+    const canPublish =
+      item.status === "Draft" ||
+      ((item.status === "Registration Closed" || item.status === "Archived") &&
+        (Number.isNaN(regDeadlineMs) || regDeadlineMs >= Date.now()));
+
+    return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       <button
         type="button"
@@ -151,9 +158,7 @@ export function AdminHackathonsPage() {
         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
 
-      {(item.status === "Draft" ||
-        item.status === "Registration Closed" ||
-        item.status === "Archived") && (
+      {canPublish && (
         <button
           type="button"
           disabled={isMutating}
@@ -246,7 +251,8 @@ export function AdminHackathonsPage() {
         </button>
       )}
     </div>
-  );
+    );
+  };
 
   return (
     <section className="space-y-5">

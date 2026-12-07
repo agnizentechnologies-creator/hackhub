@@ -193,14 +193,33 @@ function mapRowToHackathon(row: HackathonRow): Hackathon | null {
     .map(fromSemesterNumber)
     .filter((s): s is Semester => s !== null);
 
+  const registrationDeadline = toDateOnlyString(row.registration_deadline);
+  const eventEndDate = toDateOnlyString(row.event_end_date);
+  let effectiveStatus: HackathonStatus = DB_TO_UI_STATUS[row.status] ?? "Draft";
+  const nowMs = Date.now();
+  const eventEndMs = parseUtcDayEnd(eventEndDate);
+  const regDeadlineMs = parseUtcDayEnd(registrationDeadline);
+
+  if (effectiveStatus === "Published" || effectiveStatus === "Registration Closed") {
+    if (eventEndMs !== null && nowMs > eventEndMs) {
+      effectiveStatus = "Completed";
+    } else if (
+      effectiveStatus === "Published" &&
+      regDeadlineMs !== null &&
+      nowMs > regDeadlineMs
+    ) {
+      effectiveStatus = "Registration Closed";
+    }
+  }
+
   return {
     id: row.id,
     title: row.title,
-    shortDescription: row.short_description ?? "",
+    shortDescription: "",
     description: row.description,
     category: row.categories?.[0] ?? "Hackathon",
     organizer: row.organizer,
-    competitionType: row.competition_type || "Hackathon",
+    competitionType: row.competition_type || row.categories?.[0] || "Hackathon",
     mode,
     location: {
       locationName: row.location_name ?? undefined,
@@ -212,24 +231,24 @@ function mapRowToHackathon(row: HackathonRow): Hackathon | null {
     state: row.state ?? undefined,
     isRemote: mode === "Online",
     registrationStart: toDateOnlyString(row.registration_start),
-    registrationDeadline: toDateOnlyString(row.registration_deadline),
+    registrationDeadline,
     eventStartDate: toDateOnlyString(row.event_start_date),
-    eventEndDate: toDateOnlyString(row.event_end_date),
+    eventEndDate,
     teamParticipation,
     minTeamSize,
     maxTeamSize,
     teamSizeLabel: formatTeamSizeLabel(teamParticipation, minTeamSize, maxTeamSize),
     prizePool: row.prize_pool ?? undefined,
     prizeDetails: row.prize_details ?? undefined,
-    eventUrl: sanitizeExternalUrl(row.event_url),
-    registrationUrl: sanitizeExternalUrl(
-      row.registration_url ?? row.external_registration_url,
+    eventUrl: sanitizeExternalUrl(
+      row.event_url ?? row.registration_url ?? row.external_registration_url,
     ),
+    registrationUrl: null,
     departmentId,
     openToAllDepartmentStudents: Boolean(row.open_to_all_department_students),
     eligibleYears,
     eligibleSemesters,
-    status: DB_TO_UI_STATUS[row.status] ?? "Draft",
+    status: effectiveStatus,
     createdBy: row.created_by ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -266,10 +285,16 @@ function formatHackathonDbError(error: unknown, fallback: string): string {
 }
 
 function validateHackathonWriteInput(input: HackathonWriteInput): void {
-  if (!input.title.trim()) throw new Error("Hackathon title is required.");
-  if (!input.shortDescription.trim()) throw new Error("Short description is required.");
-  if (!input.description.trim()) throw new Error("Detailed description is required.");
-  if (!input.organizer.trim()) throw new Error("Organizer name is required.");
+  const cleanTitle = input.title.trim();
+  const cleanDescription = input.description.trim();
+  const cleanOrganizer = input.organizer.trim();
+
+  if (cleanTitle.length < 3) throw new Error("Hackathon title must be at least 3 characters.");
+  if (cleanTitle.length > 160) throw new Error("Hackathon title must be 160 characters or fewer.");
+  if (!cleanDescription) throw new Error("Description is required.");
+  if (cleanDescription.length > 10000) throw new Error("Description must be 10,000 characters or fewer.");
+  if (!cleanOrganizer) throw new Error("Organizer name is required.");
+  if (cleanOrganizer.length > 160) throw new Error("Organizer name must be 160 characters or fewer.");
 
   if (input.registrationStart > input.registrationDeadline) {
     throw new Error("Registration deadline must be on or after the opening date.");
@@ -294,11 +319,7 @@ function validateHackathonWriteInput(input: HackathonWriteInput): void {
   }
 
   if (input.eventUrl?.trim() && !sanitizeExternalUrl(input.eventUrl)) {
-    throw new Error("Event Website URL must be a valid http:// or https:// link.");
-  }
-
-  if (input.registrationUrl?.trim() && !sanitizeExternalUrl(input.registrationUrl)) {
-    throw new Error("Registration URL must be a valid http:// or https:// link.");
+    throw new Error("Official Link must be a valid public http:// or https:// URL.");
   }
 }
 
@@ -317,18 +338,30 @@ function buildDbWritePayload(
         .map(toSemesterNumber)
         .filter((n): n is number => n !== null);
 
+  let dbStatus: DbHackathonStatus = UI_TO_DB_STATUS[input.status] ?? "draft";
+  if (dbStatus === "published") {
+    const nowMs = Date.now();
+    const eventEndMs = parseUtcDayEnd(input.eventEndDate);
+    const regDeadlineMs = parseUtcDayEnd(input.registrationDeadline);
+    if (eventEndMs !== null && nowMs > eventEndMs) {
+      dbStatus = "completed";
+    } else if (regDeadlineMs !== null && nowMs > regDeadlineMs) {
+      dbStatus = "registration_closed";
+    }
+  }
+
   return {
     title: input.title.trim(),
-    short_description: input.shortDescription.trim(),
+    short_description: null,
     description: input.description.trim(),
     organizer: input.organizer.trim(),
     department: departmentName,
     categories: [input.category.trim() || "Hackathon"],
-    competition_type: input.competitionType.trim() || "Hackathon",
+    competition_type: input.competitionType?.trim() || input.category.trim() || "Hackathon",
     mode: input.mode,
-    location_name: input.locationName?.trim() || null,
-    city: input.city?.trim() || null,
-    state: input.state?.trim() || null,
+    location_name: input.mode === "Online" ? null : input.locationName?.trim() || null,
+    city: null,
+    state: null,
     min_team_size: minTeamSize,
     max_team_size: maxTeamSize,
     registration_start: input.registrationStart,
@@ -338,12 +371,20 @@ function buildDbWritePayload(
     open_to_all_department_students: input.openToAllDepartmentStudents,
     eligible_years: eligibleYears,
     eligible_semesters: eligibleSemesters,
-    prize_pool: input.prizePool?.trim() || null,
-    prize_details: input.prizeDetails?.trim() || null,
+    prize_pool: null,
+    prize_details: null,
     event_url: sanitizeExternalUrl(input.eventUrl),
-    registration_url: sanitizeExternalUrl(input.registrationUrl),
-    status: UI_TO_DB_STATUS[input.status] ?? "draft",
+    registration_url: null,
+    status: dbStatus,
   };
+}
+
+async function syncExpiredHackathonStatusesQuietly(): Promise<void> {
+  try {
+    await supabase.rpc("sync_expired_hackathon_statuses");
+  } catch {
+    // Non-blocking fallback when RPC is not yet deployed in older databases.
+  }
 }
 
 /**
@@ -354,6 +395,7 @@ export async function listDepartmentHackathonsForAdmin(
   actor: AdminAccessContext,
 ): Promise<Hackathon[]> {
   const departmentName = assertAdminScope(actor);
+  await syncExpiredHackathonStatusesQuietly();
 
   const { data, error } = await supabase
     .from("hackathons")
@@ -602,10 +644,12 @@ export function getHackathonDiscoveryState(
     daysRemaining <= 3;
 
   if (hackathon.status !== "Published" || isDeadlinePassed) {
+    const endMs = parseUtcDayEnd(hackathon.eventEndDate);
+    const isEventEnded = endMs !== null && nowMs > endMs;
     return {
       state: "registration_closed",
       label:
-        hackathon.status === "Completed"
+        hackathon.status === "Completed" || (hackathon.status !== "Archived" && isEventEnded)
           ? "Completed"
           : hackathon.status === "Archived"
           ? "Archived"
@@ -777,6 +821,7 @@ export async function listEligibleHackathonsForStudent(
   student: StudentProfile | null,
 ): Promise<Hackathon[]> {
   if (!student) return [];
+  await syncExpiredHackathonStatusesQuietly();
 
   const { data, error } = await supabase
     .from("hackathons")
@@ -804,6 +849,26 @@ export async function listEligibleHackathonsForStudent(
       (hackathon): hackathon is Hackathon =>
         hackathon !== null && isHackathonVisibleToStudent(hackathon, context),
     );
+}
+
+/**
+ * Fetches a single competition that the signed-in student registered for, even if
+ * registration has since closed or the event has completed.
+ */
+export async function getRegisteredHackathonByIdForStudent(
+  hackathonId: string,
+): Promise<Hackathon | null> {
+  const { data, error } = await supabase
+    .from("hackathons")
+    .select(HACKATHON_SELECT_COLUMNS)
+    .eq("id", hackathonId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return mapRowToHackathon(data as unknown as HackathonRow);
 }
 
 interface SavedHackathonRow {

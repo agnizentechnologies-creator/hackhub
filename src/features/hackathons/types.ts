@@ -100,11 +100,11 @@ export interface Hackathon {
 
 export interface HackathonWriteInput {
   title: string;
-  shortDescription: string;
+  shortDescription?: string;
   description: string;
   category: CompetitionCategory;
   organizer: string;
-  competitionType: CompetitionType;
+  competitionType?: CompetitionType;
   mode: CompetitionMode;
   locationName?: string;
   city?: string;

@@ -19,7 +19,6 @@ import { HackathonCard } from "@/features/hackathons/components/hackathon-card";
 import {
   COMPETITION_CATEGORIES,
   COMPETITION_MODES,
-  COMPETITION_TYPES,
   TEAM_PARTICIPATION_OPTIONS,
   type Hackathon,
   type HackathonWriteInput,
@@ -28,31 +27,36 @@ import {
 import { zodResolver } from "@/lib/zod-resolver";
 import { sanitizeExternalUrl } from "@/lib/utils";
 
-const optionalExternalUrlSchema = z
+const optionalOfficialUrlSchema = z
   .string()
   .trim()
   .refine(
     (value) => value === "" || sanitizeExternalUrl(value) !== null,
-    "Enter a valid http:// or https:// URL (for example, https://unstop.com/...).",
+    "Enter a valid public http:// or https:// URL (for example, https://example.org/event).",
   )
   .optional();
 
 const hackathonFormSchema = z
   .object({
-    title: z.string().trim().min(1, "Hackathon title is required.").min(3, "Enter a descriptive title."),
-    shortDescription: z
+    title: z
       .string()
       .trim()
-      .min(1, "Short description is required.")
-      .max(220, "Keep the short description under 220 characters."),
-    description: z.string().trim().min(1, "Detailed description is required."),
+      .min(1, "Hackathon title is required.")
+      .min(3, "Enter a descriptive title.")
+      .max(160, "Keep the title under 160 characters."),
+    description: z
+      .string()
+      .trim()
+      .min(1, "Description is required.")
+      .max(10000, "Keep the description under 10,000 characters."),
     category: z.string().min(1, "Select a competition category."),
-    organizer: z.string().trim().min(1, "Organizer name is required."),
-    competitionType: z.string().min(1, "Select a competition type."),
+    organizer: z
+      .string()
+      .trim()
+      .min(1, "Organizer name is required.")
+      .max(160, "Keep the organizer name under 160 characters."),
     mode: z.enum(COMPETITION_MODES),
     locationName: z.string().optional(),
-    city: z.string().optional(),
-    state: z.string().optional(),
     registrationStart: z.string().min(1, "Registration opening date is required."),
     registrationDeadline: z.string().min(1, "Registration deadline is required."),
     eventStartDate: z.string().min(1, "Event start date is required."),
@@ -60,10 +64,7 @@ const hackathonFormSchema = z
     teamParticipation: z.enum(TEAM_PARTICIPATION_OPTIONS),
     minTeamSize: z.coerce.number().int().min(1, "Minimum team size must be at least 1."),
     maxTeamSize: z.coerce.number().int().min(1, "Maximum team size must be at least 1."),
-    prizePool: z.string().optional(),
-    prizeDetails: z.string().optional(),
-    eventUrl: optionalExternalUrlSchema,
-    registrationUrl: optionalExternalUrlSchema,
+    eventUrl: optionalOfficialUrlSchema,
   })
   .superRefine((data, ctx) => {
     if (data.registrationStart && data.registrationDeadline) {
@@ -115,9 +116,17 @@ export interface HackathonFormProps {
   onCancel?: () => void;
 }
 
+function formatInitialLocation(hackathon?: Hackathon | null): string {
+  if (!hackathon) return "";
+  return [hackathon.locationName, hackathon.city, hackathon.state]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
 /**
- * 7-section Department Hackathon Creation & Editing Form.
- * Department ownership is automatically assigned and locked to `department`.
+ * Streamlined Department Hackathon Creation & Editing Form.
+ * Collects required competition details plus optional Official Link, and locks ownership to `department`.
  */
 export function HackathonForm({
   department,
@@ -138,6 +147,7 @@ export function HackathonForm({
   const [eligibilityError, setEligibilityError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [previewHackathon, setPreviewHackathon] = React.useState<Hackathon | null>(null);
+  const [todayIso] = React.useState(() => new Date().toISOString().slice(0, 10));
 
   const {
     register,
@@ -149,26 +159,19 @@ export function HackathonForm({
   } = useForm<HackathonFormValues>({
     defaultValues: {
       title: initialHackathon?.title ?? "",
-      shortDescription: initialHackathon?.shortDescription ?? "",
       description: initialHackathon?.description ?? "",
       category: initialHackathon?.category ?? "Hackathon",
       organizer: initialHackathon?.organizer ?? `${department.name} Association`,
-      competitionType: initialHackathon?.competitionType ?? "Hackathon",
       mode: initialHackathon?.mode ?? "Offline",
-      locationName: initialHackathon?.locationName ?? "",
-      city: initialHackathon?.city ?? "",
-      state: initialHackathon?.state ?? "",
-      registrationStart: initialHackathon?.registrationStart ?? "",
+      locationName: formatInitialLocation(initialHackathon),
+      registrationStart: initialHackathon?.registrationStart ?? todayIso,
       registrationDeadline: initialHackathon?.registrationDeadline ?? "",
       eventStartDate: initialHackathon?.eventStartDate ?? "",
       eventEndDate: initialHackathon?.eventEndDate ?? "",
       teamParticipation: initialHackathon?.teamParticipation ?? "Team",
       minTeamSize: initialHackathon?.minTeamSize ?? 2,
       maxTeamSize: initialHackathon?.maxTeamSize ?? 4,
-      prizePool: initialHackathon?.prizePool ?? "",
-      prizeDetails: initialHackathon?.prizeDetails ?? "",
-      eventUrl: initialHackathon?.eventUrl ?? "",
-      registrationUrl: initialHackathon?.registrationUrl ?? "",
+      eventUrl: initialHackathon?.eventUrl ?? initialHackathon?.registrationUrl ?? "",
     },
     resolver: zodResolver(hackathonFormSchema) as never,
     mode: "onSubmit",
@@ -178,7 +181,6 @@ export function HackathonForm({
   const selectedMode = watch("mode");
   const selectedTeamParticipation = watch("teamParticipation");
   const selectedCategory = watch("category");
-  const selectedCompetitionType = watch("competitionType");
 
   const allowedSemestersForYears = React.useMemo(() => {
     const allowed: string[] = [];
@@ -277,15 +279,12 @@ export function HackathonForm({
     targetStatus: "Draft" | "Published",
   ): HackathonWriteInput => ({
     title: values.title.trim(),
-    shortDescription: values.shortDescription.trim(),
     description: values.description.trim(),
     category: values.category,
     organizer: values.organizer.trim(),
-    competitionType: values.competitionType,
+    competitionType: values.category,
     mode: values.mode,
-    locationName: values.locationName?.trim() || undefined,
-    city: values.city?.trim() || undefined,
-    state: values.state?.trim() || undefined,
+    locationName: values.mode === "Online" ? undefined : values.locationName?.trim() || undefined,
     registrationStart: values.registrationStart,
     registrationDeadline: values.registrationDeadline,
     eventStartDate: values.eventStartDate,
@@ -293,10 +292,8 @@ export function HackathonForm({
     teamParticipation: values.teamParticipation,
     minTeamSize: values.teamParticipation === "Solo" ? 1 : Number(values.minTeamSize),
     maxTeamSize: values.teamParticipation === "Solo" ? 1 : Number(values.maxTeamSize),
-    prizePool: values.prizePool?.trim() || undefined,
-    prizeDetails: values.prizeDetails?.trim() || undefined,
     eventUrl: sanitizeExternalUrl(values.eventUrl),
-    registrationUrl: sanitizeExternalUrl(values.registrationUrl),
+    registrationUrl: null,
     openToAllDepartmentStudents,
     eligibleYears: openToAllDepartmentStudents ? [] : [...eligibleYears],
     eligibleSemesters: openToAllDepartmentStudents ? [] : [...eligibleSemesters],
@@ -330,22 +327,17 @@ export function HackathonForm({
     setPreviewHackathon({
       id: initialHackathon?.id ?? "preview",
       title: v.title.trim() || "Untitled Competition",
-      shortDescription:
-        v.shortDescription.trim() || "Short competition summary preview.",
+      shortDescription: "",
       description:
-        v.description.trim() || "Detailed competition overview preview.",
+        v.description.trim() || "Competition overview preview.",
       category: v.category || "Hackathon",
       organizer: v.organizer.trim() || `${lockedDept.name} Association`,
-      competitionType: v.competitionType || "Hackathon",
+      competitionType: v.category || "Hackathon",
       mode: v.mode,
       location: {
-        locationName: v.locationName?.trim() || undefined,
-        city: v.city?.trim() || undefined,
-        state: v.state?.trim() || undefined,
+        locationName: v.mode === "Online" ? undefined : v.locationName?.trim() || undefined,
       },
-      locationName: v.locationName?.trim() || undefined,
-      city: v.city?.trim() || undefined,
-      state: v.state?.trim() || undefined,
+      locationName: v.mode === "Online" ? undefined : v.locationName?.trim() || undefined,
       isRemote: v.mode === "Online",
       registrationStart: v.registrationStart || "TBD",
       registrationDeadline: v.registrationDeadline || "TBD",
@@ -360,10 +352,8 @@ export function HackathonForm({
           : min === max
           ? `${min} members`
           : `${min}–${max} members`,
-      prizePool: v.prizePool?.trim() || undefined,
-      prizeDetails: v.prizeDetails?.trim() || undefined,
       eventUrl: sanitizeExternalUrl(v.eventUrl),
-      registrationUrl: sanitizeExternalUrl(v.registrationUrl),
+      registrationUrl: null,
       departmentId: lockedDept.id,
       openToAllDepartmentStudents,
       eligibleYears: openToAllDepartmentStudents ? [] : [...eligibleYears],
@@ -392,45 +382,46 @@ export function HackathonForm({
         <div className="border-b border-border pb-3">
           <h2 className="text-sm font-semibold text-primary">1. Basic Details</h2>
           <p className="text-xs text-secondary-text">
-            Core title and descriptions displayed to eligible students.
+            Required title, description, and organizer shown to eligible students.
           </p>
         </div>
 
-        <Input
-          label="Hackathon title"
-          required
-          placeholder="e.g. BioMed Device Innovation Sprint"
-          {...register("title")}
-          error={errors.title?.message}
-        />
-
-        <Input
-          label="Short description"
-          required
-          placeholder="Concise one-line summary for competition cards"
-          {...register("shortDescription")}
-          error={errors.shortDescription?.message}
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            label="Hackathon title"
+            required
+            placeholder="e.g. BioMed Device Innovation Sprint"
+            {...register("title")}
+            error={errors.title?.message}
+          />
+          <Input
+            label="Organizer"
+            required
+            placeholder="Department club, lab, or partner organization"
+            {...register("organizer")}
+            error={errors.organizer?.message}
+          />
+        </div>
 
         <Textarea
           id="detailed-description"
-          label="Detailed description"
+          label="Description"
           required
           rows={4}
-          placeholder="Describe problem statements, judging criteria, and deliverables..."
+          placeholder="Describe problem statements, rules, and deliverables..."
           {...register("description")}
           error={errors.description?.message}
         />
       </Card>
 
-      {/* 2. Competition Information */}
+      {/* 2. Category, Mode & Schedule */}
       <Card padding="md" className="space-y-4">
         <div className="border-b border-border pb-3">
           <h2 className="text-sm font-semibold text-primary">
-            2. Competition Information
+            2. Category, Mode &amp; Schedule
           </h2>
           <p className="text-xs text-secondary-text">
-            Department ownership, category, mode, and venue details.
+            Registration closes automatically after the registration deadline.
           </p>
         </div>
 
@@ -457,18 +448,7 @@ export function HackathonForm({
                 aria-hidden="true"
               />
             </div>
-            <p className="text-[11px] text-secondary-text">
-              Automatically assigned from your admin account and cannot be changed.
-            </p>
           </div>
-
-          <Input
-            label="Organizer"
-            required
-            placeholder="Department club, lab, or partner organization"
-            {...register("organizer")}
-            error={errors.organizer?.message}
-          />
 
           <Select
             label="Competition category"
@@ -480,15 +460,6 @@ export function HackathonForm({
           />
 
           <Select
-            label="Competition type"
-            required
-            options={COMPETITION_TYPES}
-            value={selectedCompetitionType}
-            {...register("competitionType")}
-            error={errors.competitionType?.message}
-          />
-
-          <Select
             label="Competition mode"
             required
             options={COMPETITION_MODES}
@@ -497,40 +468,16 @@ export function HackathonForm({
             error={errors.mode?.message}
           />
 
-          <Input
-            label={selectedMode === "Online" ? "Location name (optional)" : "Location name"}
-            placeholder={
-              selectedMode === "Online"
-                ? "e.g. Virtual / Campus Portal"
-                : "e.g. Main Auditorium, Block B"
-            }
-            {...register("locationName")}
-          />
-
-          <Input
-            label={selectedMode === "Online" ? "City (optional)" : "City"}
-            placeholder="e.g. Bengaluru"
-            {...register("city")}
-          />
-
-          <Input
-            label={selectedMode === "Online" ? "State (optional)" : "State"}
-            placeholder="e.g. Karnataka"
-            {...register("state")}
-          />
-        </div>
-      </Card>
-
-      {/* 3. Schedule */}
-      <Card padding="md" className="space-y-4">
-        <div className="border-b border-border pb-3">
-          <h2 className="text-sm font-semibold text-primary">3. Schedule</h2>
-          <p className="text-xs text-secondary-text">
-            Define registration window and event dates.
-          </p>
+          {selectedMode !== "Online" && (
+            <Input
+              label="Venue / Location (optional)"
+              placeholder="e.g. Main Auditorium, Block B"
+              {...register("locationName")}
+            />
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
           <Input
             label="Registration opening date"
             type="date"
@@ -562,14 +509,14 @@ export function HackathonForm({
         </div>
       </Card>
 
-      {/* 4. Team & Participation */}
+      {/* 3. Team & Eligibility */}
       <Card padding="md" className="space-y-4">
         <div className="border-b border-border pb-3">
           <h2 className="text-sm font-semibold text-primary">
-            4. Team &amp; Participation
+            3. Team &amp; Eligibility
           </h2>
           <p className="text-xs text-secondary-text">
-            Configure solo or team entry rules.
+            Set solo or team format and which {department.name} students can enter.
           </p>
         </div>
 
@@ -585,35 +532,25 @@ export function HackathonForm({
             error={errors.teamParticipation?.message}
           />
 
-          <Input
-            label="Minimum team size"
-            type="number"
-            min={1}
-            disabled={selectedTeamParticipation === "Solo"}
-            {...register("minTeamSize")}
-            error={errors.minTeamSize?.message}
-          />
+          {selectedTeamParticipation === "Team" && (
+            <>
+              <Input
+                label="Minimum team size"
+                type="number"
+                min={1}
+                {...register("minTeamSize")}
+                error={errors.minTeamSize?.message}
+              />
 
-          <Input
-            label="Maximum team size"
-            type="number"
-            min={1}
-            disabled={selectedTeamParticipation === "Solo"}
-            {...register("maxTeamSize")}
-            error={errors.maxTeamSize?.message}
-          />
-        </div>
-      </Card>
-
-      {/* 5. Eligibility */}
-      <Card padding="md" className="space-y-4">
-        <div className="border-b border-border pb-3">
-          <h2 className="text-sm font-semibold text-primary">
-            5. Department Eligibility
-          </h2>
-          <p className="text-xs text-secondary-text">
-            Control which academic years and semesters in {department.name} can see and enter.
-          </p>
+              <Input
+                label="Maximum team size"
+                type="number"
+                min={1}
+                {...register("maxTeamSize")}
+                error={errors.maxTeamSize?.message}
+              />
+            </>
+          )}
         </div>
 
         <label className="flex items-center gap-2.5 text-sm font-medium text-primary cursor-pointer select-none">
@@ -719,68 +656,32 @@ export function HackathonForm({
         )}
       </Card>
 
-      {/* 6. Prize Details (Optional) */}
+      {/* 4. Official Link (Optional) */}
       <Card padding="md" className="space-y-4">
         <div className="border-b border-border pb-3">
           <h2 className="text-sm font-semibold text-primary">
-            6. Prize Details (Optional)
+            4. Official Link (Optional)
           </h2>
           <p className="text-xs text-secondary-text">
-            Add prize pool or recognition details if applicable.
+            Optional link to the official competition website or portal.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Prize pool (optional)"
-            placeholder="e.g. ₹25,000 or Certificates & Lab Credits"
-            {...register("prizePool")}
-          />
-          <Input
-            label="Prize description (optional)"
-            placeholder="e.g. Winner, Runner-up, Best Prototype"
-            {...register("prizeDetails")}
-          />
-        </div>
+        <Input
+          label="Official Link (optional)"
+          type="url"
+          placeholder="https://official-website.org/event"
+          {...register("eventUrl")}
+          error={errors.eventUrl?.message}
+        />
       </Card>
 
-      {/* 7. External Event Links (Optional) */}
-      <Card padding="md" className="space-y-4">
-        <div className="border-b border-border pb-3">
-          <h2 className="text-sm font-semibold text-primary">
-            7. External Event Links
-          </h2>
-          <p className="text-xs text-secondary-text">
-            Optional links to the official event website and external registration page (Unstop, Devpost, Google Forms, or institutional portals).
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Event Website URL (optional)"
-            type="url"
-            placeholder="https://event-website.org or https://devpost.com/..."
-            helperText="Official competition overview, schedule, or rules page."
-            {...register("eventUrl")}
-            error={errors.eventUrl?.message}
-          />
-          <Input
-            label="Registration URL (optional)"
-            type="url"
-            placeholder="https://unstop.com/... or https://forms.gle/..."
-            helperText="External registration form or platform link for students."
-            {...register("registrationUrl")}
-            error={errors.registrationUrl?.message}
-          />
-        </div>
-      </Card>
-
-      {/* 8. Publishing Actions */}
+      {/* 5. Publishing Actions */}
       <Card padding="md">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-primary">8. Publishing</h2>
+              <h2 className="text-sm font-semibold text-primary">5. Publishing</h2>
               <Badge variant="default">{department.name}</Badge>
             </div>
             <p className="text-xs text-secondary-text">

@@ -32,6 +32,7 @@ import {
   formatProjectGuideOptionLabel,
   type Hackathon,
 } from "@/features/hackathons/types";
+import { getRegisteredHackathonByIdForStudent } from "@/features/hackathons/repository";
 import {
   useStudentProjectGuides,
   useStudentPublishedHackathons,
@@ -129,6 +130,24 @@ export function StudentDashboard() {
     } finally {
       setUpdatingGuideRegId((prev) => (prev === registrationId ? null : prev));
     }
+  };
+
+  const handleManageRegisteredHackathon = async (hackathonId: string) => {
+    const existing = hackathonsById.get(hackathonId);
+    if (existing) {
+      setSelectedHackathon(existing);
+      return;
+    }
+    const fetched = await getRegisteredHackathonByIdForStudent(hackathonId);
+    if (fetched) {
+      setSelectedHackathon(fetched);
+      return;
+    }
+    toast({
+      variant: "danger",
+      title: "Unable to open competition details",
+      description: "Please refresh and try again.",
+    });
   };
 
   const savedHackathonsList = React.useMemo(
@@ -749,7 +768,6 @@ export function StudentDashboard() {
                 {/* Mobile Stacked List */}
                 <ul className="divide-y divide-dashed divide-border sm:hidden">
                   {registrations.map((entry) => {
-                    const matchedHackathon = hackathonsById.get(entry.hackathonId);
                     return (
                       <li key={entry.id} className="p-4 space-y-2 text-xs">
                         <div className="flex items-start justify-between gap-2">
@@ -812,19 +830,21 @@ export function StudentDashboard() {
                             Project Guide: {entry.projectGuide?.fullName ?? "—"}
                           </p>
                         )}
-                        {matchedHackathon && (
-                          <div className="pt-1">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="w-full"
-                              onClick={() => setSelectedHackathon(matchedHackathon)}
-                            >
-                              Manage Registration
-                            </Button>
-                          </div>
-                        )}
+                        <div className="pt-1">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => {
+                              handleManageRegisteredHackathon(entry.hackathonId).catch(
+                                () => undefined,
+                              );
+                            }}
+                          >
+                            Manage Registration
+                          </Button>
+                        </div>
                       </li>
                     );
                   })}
@@ -846,7 +866,6 @@ export function StudentDashboard() {
                     </thead>
                     <tbody className="divide-y divide-dashed divide-border">
                       {registrations.map((entry) => {
-                        const matchedHackathon = hackathonsById.get(entry.hackathonId);
                         return (
                           <tr key={entry.id} className="hover:bg-background/60 transition-colors">
                             <td className="py-3 px-5 font-medium text-primary">
@@ -910,18 +929,18 @@ export function StudentDashboard() {
                               {formatShortDate(entry.registeredAt)}
                             </td>
                             <td className="py-3 px-5 text-right">
-                              {matchedHackathon ? (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => setSelectedHackathon(matchedHackathon)}
-                                >
-                                  Manage
-                                </Button>
-                              ) : (
-                                <span className="text-secondary-text">—</span>
-                              )}
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  handleManageRegisteredHackathon(entry.hackathonId).catch(
+                                    () => undefined,
+                                  );
+                                }}
+                              >
+                                Manage
+                              </Button>
                             </td>
                           </tr>
                         );

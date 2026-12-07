@@ -83,7 +83,11 @@ function formatAdminAuthError(error: unknown, fallback: string): string {
     return "Security verification failed. Please complete the hCaptcha challenge and try again.";
   }
 
-  return message || fallback;
+  if (normalized.includes("network") || normalized.includes("fetch")) {
+    return "Unable to reach authentication service. Please check your connection and try again.";
+  }
+
+  return fallback;
 }
 
 /**

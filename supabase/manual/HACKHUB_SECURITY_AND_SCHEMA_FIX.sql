@@ -236,12 +236,21 @@ ALTER TABLE public.hackathons ADD COLUMN IF NOT EXISTS submission_deadline times
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_event_url_http;
 ALTER TABLE public.hackathons
   ADD CONSTRAINT hackathons_event_url_http
-  CHECK (event_url IS NULL OR event_url ~* '^https?://');
+  CHECK (event_url IS NULL OR event_url ~* '^https?://[^\s@]{1,1000}$');
 
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_registration_url_http;
 ALTER TABLE public.hackathons
   ADD CONSTRAINT hackathons_registration_url_http
-  CHECK (registration_url IS NULL OR registration_url ~* '^https?://');
+  CHECK (registration_url IS NULL OR registration_url ~* '^https?://[^\s@]{1,1000}$');
+
+ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_text_bounds_valid;
+ALTER TABLE public.hackathons
+  ADD CONSTRAINT hackathons_text_bounds_valid
+  CHECK (
+    char_length(btrim(title)) BETWEEN 3 AND 160
+    AND char_length(btrim(organizer)) BETWEEN 1 AND 160
+    AND char_length(btrim(description)) BETWEEN 1 AND 10000
+  );
 
 ALTER TABLE public.hackathons ALTER COLUMN created_by DROP NOT NULL;
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_created_by_fkey;
@@ -986,24 +995,31 @@ REVOKE ALL ON FUNCTION public.enforce_registration_integrity() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.enforce_registration_integrity() FROM anon;
 REVOKE ALL ON FUNCTION public.enforce_registration_integrity() FROM authenticated;
 
--- 3G. Hackathon status audit & Notification update guard
+-- 3G. Hackathon status audit, auto-expiry & Notification update guard
 CREATE OR REPLACE FUNCTION public.log_hackathon_status_change()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+  v_admin_actor uuid;
 BEGIN
+  SELECT ap.id INTO v_admin_actor
+  FROM public.admin_profiles ap
+  WHERE ap.id = auth.uid()
+  LIMIT 1;
+
   IF TG_OP = 'INSERT' THEN
     INSERT INTO public.hackathon_status_history (
       hackathon_id, previous_status, new_status, changed_by
     )
-    VALUES (NEW.id, NULL, NEW.status, auth.uid());
+    VALUES (NEW.id, NULL, NEW.status, v_admin_actor);
   ELSIF TG_OP = 'UPDATE' AND NEW.status IS DISTINCT FROM OLD.status THEN
     INSERT INTO public.hackathon_status_history (
       hackathon_id, previous_status, new_status, changed_by
     )
-    VALUES (NEW.id, OLD.status, NEW.status, auth.uid());
+    VALUES (NEW.id, OLD.status, NEW.status, v_admin_actor);
   END IF;
   RETURN NEW;
 END;
@@ -1012,6 +1028,87 @@ $$;
 REVOKE ALL ON FUNCTION public.log_hackathon_status_change() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.log_hackathon_status_change() FROM anon;
 REVOKE ALL ON FUNCTION public.log_hackathon_status_change() FROM authenticated;
+
+CREATE OR REPLACE FUNCTION public.auto_close_expired_hackathon_on_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  v_now timestamptz := timezone('utc', now());
+  v_reg_deadline_end_utc timestamptz;
+  v_event_end_utc timestamptz;
+BEGIN
+  IF NEW.status IN ('published', 'registration_closed') THEN
+    IF NEW.event_end_date = (date_trunc('day', NEW.event_end_date AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+      v_event_end_utc := NEW.event_end_date + interval '1 day';
+    ELSE
+      v_event_end_utc := NEW.event_end_date;
+    END IF;
+
+    IF NEW.registration_deadline = (date_trunc('day', NEW.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+      v_reg_deadline_end_utc := NEW.registration_deadline + interval '1 day';
+    ELSE
+      v_reg_deadline_end_utc := NEW.registration_deadline;
+    END IF;
+
+    IF v_now >= v_event_end_utc THEN
+      NEW.status := 'completed';
+    ELSIF NEW.status = 'published' AND v_now >= v_reg_deadline_end_utc THEN
+      NEW.status := 'registration_closed';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.auto_close_expired_hackathon_on_write() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auto_close_expired_hackathon_on_write() FROM anon;
+REVOKE ALL ON FUNCTION public.auto_close_expired_hackathon_on_write() FROM authenticated;
+
+CREATE OR REPLACE FUNCTION public.sync_expired_hackathon_statuses()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_now timestamptz := timezone('utc', now());
+  v_completed_count integer := 0;
+  v_closed_count integer := 0;
+BEGIN
+  UPDATE public.hackathons h
+  SET status = 'completed'
+  WHERE h.status IN ('published', 'registration_closed')
+    AND (
+      CASE
+        WHEN h.event_end_date = (date_trunc('day', h.event_end_date AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+          THEN h.event_end_date + interval '1 day'
+        ELSE h.event_end_date
+      END
+    ) <= v_now;
+  GET DIAGNOSTICS v_completed_count = ROW_COUNT;
+
+  UPDATE public.hackathons h
+  SET status = 'registration_closed'
+  WHERE h.status = 'published'
+    AND (
+      CASE
+        WHEN h.registration_deadline = (date_trunc('day', h.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+          THEN h.registration_deadline + interval '1 day'
+        ELSE h.registration_deadline
+      END
+    ) <= v_now;
+  GET DIAGNOSTICS v_closed_count = ROW_COUNT;
+
+  RETURN v_completed_count + v_closed_count;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_expired_hackathon_statuses() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.sync_expired_hackathon_statuses() FROM anon;
+GRANT EXECUTE ON FUNCTION public.sync_expired_hackathon_statuses() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.enforce_notification_update_integrity()
 RETURNS trigger
@@ -1895,6 +1992,12 @@ CREATE TRIGGER trg_hackathons_set_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
+DROP TRIGGER IF EXISTS trg_hackathons_auto_close_expired ON public.hackathons;
+CREATE TRIGGER trg_hackathons_auto_close_expired
+  BEFORE INSERT OR UPDATE ON public.hackathons
+  FOR EACH ROW
+  EXECUTE FUNCTION public.auto_close_expired_hackathon_on_write();
+
 DROP TRIGGER IF EXISTS trg_hackathons_lock_identity ON public.hackathons;
 CREATE TRIGGER trg_hackathons_lock_identity
   BEFORE UPDATE ON public.hackathons
@@ -2096,7 +2199,10 @@ CREATE POLICY "Admins can view own department hackathons"
   USING (
     EXISTS (
       SELECT 1 FROM public.admin_profiles ap
-      WHERE ap.id = auth.uid() AND ap.is_active = true AND ap.department = hackathons.department
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = hackathons.department
     )
   );
 
@@ -2107,7 +2213,10 @@ CREATE POLICY "Admins can create own department hackathons"
     created_by = auth.uid()
     AND EXISTS (
       SELECT 1 FROM public.admin_profiles ap
-      WHERE ap.id = auth.uid() AND ap.is_active = true AND ap.department = hackathons.department
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = hackathons.department
     )
   );
 
@@ -2117,13 +2226,19 @@ CREATE POLICY "Admins can update own department hackathons"
   USING (
     EXISTS (
       SELECT 1 FROM public.admin_profiles ap
-      WHERE ap.id = auth.uid() AND ap.is_active = true AND ap.department = hackathons.department
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = hackathons.department
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.admin_profiles ap
-      WHERE ap.id = auth.uid() AND ap.is_active = true AND ap.department = hackathons.department
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = hackathons.department
     )
   );
 
@@ -2134,7 +2249,10 @@ CREATE POLICY "Admins can delete own department draft hackathons"
     status = 'draft'
     AND EXISTS (
       SELECT 1 FROM public.admin_profiles ap
-      WHERE ap.id = auth.uid() AND ap.is_active = true AND ap.department = hackathons.department
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = hackathons.department
     )
   );
 
@@ -2467,5 +2585,24 @@ CREATE POLICY "Admins can view own department submissions"
         AND ap.department = submissions.department
     )
   );
+
+-- ----------------------------------------------------------------------------
+-- 6. Idempotent Cleanup & Auto-Close for Existing Hackathons
+-- ----------------------------------------------------------------------------
+UPDATE public.hackathons
+SET
+  event_url = coalesce(
+    nullif(pg_catalog.btrim(event_url), ''),
+    nullif(pg_catalog.btrim(registration_url), ''),
+    nullif(pg_catalog.btrim(external_registration_url), '')
+  ),
+  short_description = NULL,
+  registration_url = NULL,
+  external_registration_url = NULL
+WHERE short_description IS NOT NULL
+   OR registration_url IS NOT NULL
+   OR external_registration_url IS NOT NULL;
+
+SELECT public.sync_expired_hackathon_statuses();
 
 COMMIT;
