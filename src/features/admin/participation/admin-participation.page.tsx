@@ -34,6 +34,12 @@ import {
   useAdminRegistrationStatusMutation,
 } from "@/features/hackathons/use-admin-hackathons";
 import { useAdminDepartmentTeams } from "@/features/teams/use-admin-teams";
+import {
+  ACADEMIC_YEARS,
+  ALL_SEMESTERS,
+  YEAR_SEMESTERS,
+  type AcademicYear,
+} from "@/types/academic";
 import type { ColorVariant } from "@/types";
 import { ParticipationExportModal } from "./components/participation-export-modal";
 
@@ -92,6 +98,43 @@ export function AdminParticipationPage() {
   const [search, setSearch] = React.useState("");
   const [hackathonFilter, setHackathonFilter] = React.useState<string>("all");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [yearFilter, setYearFilter] = React.useState<string>("all");
+  const [semesterFilter, setSemesterFilter] = React.useState<string>("all");
+  const [groupByYearSemester, setGroupByYearSemester] = React.useState(true);
+
+  const semesterOptions = React.useMemo(() => {
+    if (yearFilter !== "all") {
+      const yearIdx = Number(yearFilter) - 1;
+      const yearLabel = ACADEMIC_YEARS[yearIdx] as AcademicYear | undefined;
+      if (yearLabel && YEAR_SEMESTERS[yearLabel]) {
+        return YEAR_SEMESTERS[yearLabel].map((label) => ({
+          value: String((ALL_SEMESTERS as readonly string[]).indexOf(label) + 1),
+          label,
+        }));
+      }
+    }
+    return ALL_SEMESTERS.map((label, idx) => ({
+      value: String(idx + 1),
+      label,
+    }));
+  }, [yearFilter]);
+
+  const handleYearFilterChange = (nextYear: string) => {
+    setYearFilter(nextYear);
+    if (nextYear !== "all") {
+      const yearLabel = ACADEMIC_YEARS[Number(nextYear) - 1] as
+        | AcademicYear
+        | undefined;
+      if (yearLabel && semesterFilter !== "all") {
+        const validSemNums = YEAR_SEMESTERS[yearLabel].map((s) =>
+          String((ALL_SEMESTERS as readonly string[]).indexOf(s) + 1),
+        );
+        if (!validSemNums.includes(semesterFilter)) {
+          setSemesterFilter("all");
+        }
+      }
+    }
+  };
 
   const hackathonOptions = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -122,6 +165,15 @@ export function AdminParticipationPage() {
       if (statusFilter !== "all" && reg.registrationStatus !== statusFilter) {
         return false;
       }
+      if (yearFilter !== "all" && String(reg.academicYearSnapshot) !== yearFilter) {
+        return false;
+      }
+      if (
+        semesterFilter !== "all" &&
+        String(reg.semesterSnapshot) !== semesterFilter
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         (reg.student?.studentUid.toLowerCase().includes(q) ?? false) ||
@@ -133,7 +185,58 @@ export function AdminParticipationPage() {
         (reg.projectGuide?.fullName.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [registrations, search, hackathonFilter, statusFilter]);
+  }, [registrations, search, hackathonFilter, statusFilter, yearFilter, semesterFilter]);
+
+  const registrationGroupsByCohort = React.useMemo(() => {
+    if (!groupByYearSemester) {
+      return [
+        {
+          key: "all",
+          title: "All Registrations",
+          items: filteredRegistrations,
+        },
+      ];
+    }
+
+    const groups = new Map<
+      string,
+      {
+        year: number;
+        semester: number;
+        title: string;
+        items: typeof filteredRegistrations;
+      }
+    >();
+
+    for (const reg of filteredRegistrations) {
+      const year = reg.academicYearSnapshot;
+      const semester = reg.semesterSnapshot;
+      const key = `${year}-${semester}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.items.push(reg);
+      } else {
+        const yearLabel = ACADEMIC_YEARS[year - 1] ?? `Year ${year}`;
+        const semLabel = ALL_SEMESTERS[semester - 1] ?? `Semester ${semester}`;
+        groups.set(key, {
+          year,
+          semester,
+          title: `${yearLabel} · ${semLabel}`,
+          items: [reg],
+        });
+      }
+    }
+
+    return Array.from(groups.entries())
+      .sort(([, a], [, b]) =>
+        a.year !== b.year ? a.year - b.year : a.semester - b.semester,
+      )
+      .map(([key, group]) => ({
+        key,
+        title: group.title,
+        items: group.items,
+      }));
+  }, [filteredRegistrations, groupByYearSemester]);
 
   const filteredProjectGuides = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -179,6 +282,18 @@ export function AdminParticipationPage() {
       if (hackathonFilter !== "all" && team.hackathonId !== hackathonFilter) {
         return false;
       }
+      if (
+        yearFilter !== "all" &&
+        !team.members.some((m) => String(m.academicYear) === yearFilter)
+      ) {
+        return false;
+      }
+      if (
+        semesterFilter !== "all" &&
+        !team.members.some((m) => String(m.semester) === semesterFilter)
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         team.name.toLowerCase().includes(q) ||
@@ -190,7 +305,7 @@ export function AdminParticipationPage() {
         )
       );
     });
-  }, [teams, search, hackathonFilter]);
+  }, [teams, search, hackathonFilter, yearFilter, semesterFilter]);
 
   const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
 
@@ -316,6 +431,70 @@ export function AdminParticipationPage() {
         </div>
       </div>
 
+      {activeTab !== "guides" && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-secondary-text mr-1">
+              Academic Cohort:
+            </span>
+            <div className="w-36">
+              <Select
+                aria-label="Filter by academic year"
+                options={[
+                  { value: "all", label: "All years" },
+                  ...ACADEMIC_YEARS.map((label, idx) => ({
+                    value: String(idx + 1),
+                    label,
+                  })),
+                ]}
+                value={yearFilter}
+                onChange={(e) => handleYearFilterChange(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="w-40">
+              <Select
+                aria-label="Filter by semester"
+                options={[
+                  { value: "all", label: "All semesters" },
+                  ...semesterOptions,
+                ]}
+                value={semesterFilter}
+                onChange={(e) => setSemesterFilter(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+            {(yearFilter !== "all" || semesterFilter !== "all") && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setYearFilter("all");
+                  setSemesterFilter("all");
+                }}
+              >
+                Reset Year/Sem
+              </Button>
+            )}
+          </div>
+
+          {activeTab === "registrations" && (
+            <label className="inline-flex items-center gap-2 text-xs text-primary cursor-pointer select-none">
+              <input
+                id="group-registrations-by-year-sem"
+                name="groupByYearSemester"
+                type="checkbox"
+                checked={groupByYearSemester}
+                onChange={(e) => setGroupByYearSemester(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-border accent-accent cursor-pointer"
+              />
+              <span>Separate by Year &amp; Semester</span>
+            </label>
+          )}
+        </div>
+      )}
+
       {activeTab === "registrations" ? (
         isRegsLoading ? (
           <Card padding="lg" className="text-center text-sm text-secondary-text">
@@ -365,189 +544,214 @@ export function AdminParticipationPage() {
             />
           </Card>
         ) : (
-          <>
-            {/* Mobile Registration Cards */}
-            <div className="space-y-3 md:hidden">
-              {filteredRegistrations.map((reg) => (
-                <Card key={reg.id} padding="sm" className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-primary truncate">
-                        {reg.student?.fullName ?? "Student"}
-                      </p>
-                      <p className="text-xs text-secondary-text tabular-nums">
-                        {reg.student?.studentUid ? `${reg.student.studentUid} · ` : ""}
-                        {reg.student?.registerNumber ?? "—"} · Year {reg.academicYearSnapshot} · Sem {reg.semesterSnapshot}
-                      </p>
-                    </div>
-                    <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
-                      {reg.registrationStatus}
+          <div className="space-y-5">
+            {registrationGroupsByCohort.map((group) => (
+              <div key={group.key} className="space-y-3">
+                {groupByYearSemester && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-4 py-2.5">
+                    <h2 className="text-sm font-semibold text-primary">
+                      {group.title}
+                    </h2>
+                    <Badge variant="default">
+                      {group.items.length}{" "}
+                      {group.items.length === 1 ? "registration" : "registrations"}
                     </Badge>
                   </div>
-                  <p className="text-xs font-medium text-primary">
-                    {reg.hackathon?.title ?? "Competition"}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary-text pt-1 border-t border-border">
-                    <span>Team: {reg.teamName ?? "Solo"}</span>
-                    <span>
-                      Guide:{" "}
-                      <span className="font-medium text-primary">
-                        {reg.projectGuide?.fullName ?? "Not selected"}
-                      </span>
-                    </span>
-                    <span>{formatShortDate(reg.registeredAt)}</span>
-                  </div>
-                  {reg.registrationStatus === "registered" && (
-                    <div className="flex items-center gap-2 pt-1">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="flex-1"
-                        disabled={statusMutation.isPending}
-                        onClick={() =>
-                          statusMutation.mutate({
-                            registrationId: reg.id,
-                            status: "completed",
-                          })
-                        }
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Mark Completed
-                      </Button>
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </div>
+                )}
 
-            {/* Desktop Registrations Table */}
-            <Card padding="none" className="hidden md:block overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-background/70 text-secondary-text">
-                      <th className="py-3 px-4 font-semibold">Student</th>
-                      <th className="py-3 px-3 font-semibold">Register No.</th>
-                      <th className="py-3 px-3 font-semibold">Competition</th>
-                      <th className="py-3 px-3 font-semibold">Team</th>
-                      <th className="py-3 px-3 font-semibold">Project Guide</th>
-                      <th className="py-3 px-3 font-semibold">Year / Sem</th>
-                      <th className="py-3 px-3 font-semibold">Status</th>
-                      <th className="py-3 px-3 font-semibold">Registered</th>
-                      <th className="py-3 px-4 font-semibold text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredRegistrations.map((reg) => (
-                      <tr key={reg.id} className="hover:bg-background/50 transition-colors">
-                        <td className="py-3 px-4">
-                          <p className="font-medium text-primary">
+                {/* Mobile Registration Cards */}
+                <div className="space-y-3 md:hidden">
+                  {group.items.map((reg) => (
+                    <Card key={reg.id} padding="sm" className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-primary truncate">
                             {reg.student?.fullName ?? "Student"}
                           </p>
-                          <p className="text-[11px] text-secondary-text">
-                            {reg.student?.collegeEmail ?? "—"}
+                          <p className="text-xs text-secondary-text tabular-nums">
+                            {reg.student?.studentUid ? `${reg.student.studentUid} · ` : ""}
+                            {reg.student?.registerNumber ?? "—"}
                           </p>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-medium text-primary tabular-nums">
-                          {reg.student?.studentUid && (
-                            <p className="text-[11px] font-semibold text-accent">
-                              {reg.student.studentUid}
-                            </p>
-                          )}
-                          <span>{reg.student?.registerNumber ?? "—"}</span>
-                        </td>
-                        <td className="py-3 px-3 font-medium text-primary">
-                          {reg.hackathon?.title ?? "Competition"}
-                        </td>
-                        <td className="py-3 px-3 text-secondary-text">
-                          {reg.teamName ?? "Solo"}
-                        </td>
-                        <td className="py-3 px-3 text-primary font-medium">
-                          {reg.projectGuide ? (
-                            <span>
-                              {reg.projectGuide.fullName}
-                              {reg.projectGuide.designation ? (
-                                <span className="block text-[11px] font-normal text-secondary-text">
-                                  {reg.projectGuide.designation}
+                          <p className="text-[11px] font-mono text-secondary-text mt-0.5">
+                            Year {reg.academicYearSnapshot} · Semester {reg.semesterSnapshot}
+                          </p>
+                        </div>
+                        <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
+                          {reg.registrationStatus}
+                        </Badge>
+                      </div>
+                      <p className="text-xs font-medium text-primary">
+                        {reg.hackathon?.title ?? "Competition"}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary-text pt-1 border-t border-border">
+                        <span>Team: {reg.teamName ?? "Solo"}</span>
+                        <span>
+                          Guide:{" "}
+                          <span className="font-medium text-primary">
+                            {reg.projectGuide?.fullName ?? "Not selected"}
+                          </span>
+                        </span>
+                        <span>{formatShortDate(reg.registeredAt)}</span>
+                      </div>
+                      {reg.registrationStatus === "registered" && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="flex-1"
+                            disabled={statusMutation.isPending}
+                            onClick={() =>
+                              statusMutation.mutate({
+                                registrationId: reg.id,
+                                status: "completed",
+                              })
+                            }
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            Mark Completed
+                          </Button>
+                        </div>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+
+                {/* Desktop Registrations Table */}
+                <Card padding="none" className="hidden md:block overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-background/70 text-secondary-text">
+                          <th className="py-3 px-4 font-semibold">Student</th>
+                          <th className="py-3 px-3 font-semibold">Register No.</th>
+                          <th className="py-3 px-3 font-semibold">Year</th>
+                          <th className="py-3 px-3 font-semibold">Semester</th>
+                          <th className="py-3 px-3 font-semibold">Competition</th>
+                          <th className="py-3 px-3 font-semibold">Team</th>
+                          <th className="py-3 px-3 font-semibold">Project Guide</th>
+                          <th className="py-3 px-3 font-semibold">Status</th>
+                          <th className="py-3 px-3 font-semibold">Registered</th>
+                          <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {group.items.map((reg) => (
+                          <tr key={reg.id} className="hover:bg-background/50 transition-colors">
+                            <td className="py-3 px-4">
+                              <p className="font-medium text-primary">
+                                {reg.student?.fullName ?? "Student"}
+                              </p>
+                              <p className="text-[11px] text-secondary-text">
+                                {reg.student?.collegeEmail ?? "—"}
+                              </p>
+                            </td>
+                            <td className="py-3 px-3 font-mono font-medium text-primary tabular-nums">
+                              {reg.student?.studentUid && (
+                                <p className="text-[11px] font-semibold text-accent">
+                                  {reg.student.studentUid}
+                                </p>
+                              )}
+                              <span>{reg.student?.registerNumber ?? "—"}</span>
+                            </td>
+                            <td className="py-3 px-3 font-medium text-primary whitespace-nowrap">
+                              {ACADEMIC_YEARS[reg.academicYearSnapshot - 1] ??
+                                `Year ${reg.academicYearSnapshot}`}
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text whitespace-nowrap">
+                              {ALL_SEMESTERS[reg.semesterSnapshot - 1] ??
+                                `Sem ${reg.semesterSnapshot}`}
+                            </td>
+                            <td className="py-3 px-3 font-medium text-primary">
+                              {reg.hackathon?.title ?? "Competition"}
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text">
+                              {reg.teamName ?? "Solo"}
+                            </td>
+                            <td className="py-3 px-3 text-primary font-medium">
+                              {reg.projectGuide ? (
+                                <span>
+                                  {reg.projectGuide.fullName}
+                                  {reg.projectGuide.designation ? (
+                                    <span className="block text-[11px] font-normal text-secondary-text">
+                                      {reg.projectGuide.designation}
+                                    </span>
+                                  ) : null}
                                 </span>
-                              ) : null}
-                            </span>
-                          ) : (
-                            <span className="font-normal text-secondary-text">—</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-secondary-text whitespace-nowrap">
-                          Y{reg.academicYearSnapshot} · S{reg.semesterSnapshot}
-                        </td>
-                        <td className="py-3 px-3">
-                          <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
-                            {reg.registrationStatus}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-3 text-secondary-text tabular-nums whitespace-nowrap">
-                          {formatShortDate(reg.registeredAt)}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          {reg.registrationStatus === "registered" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                disabled={statusMutation.isPending}
-                                onClick={() =>
-                                  statusMutation.mutate({
-                                    registrationId: reg.id,
-                                    status: "completed",
-                                  })
-                                }
-                              >
-                                Complete
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="text-danger hover:text-danger"
-                                disabled={statusMutation.isPending}
-                                onClick={() =>
-                                  statusMutation.mutate({
-                                    registrationId: reg.id,
-                                    status: "cancelled",
-                                  })
-                                }
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : reg.registrationStatus === "waitlisted" ||
-                            reg.registrationStatus === "pending" ? (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              disabled={statusMutation.isPending}
-                              onClick={() =>
-                                statusMutation.mutate({
-                                  registrationId: reg.id,
-                                  status: "registered",
-                                })
-                              }
-                            >
-                              Approve
-                            </Button>
-                          ) : (
-                            <span className="text-secondary-text">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                              ) : (
+                                <span className="font-normal text-secondary-text">—</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3">
+                              <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
+                                {reg.registrationStatus}
+                              </Badge>
+                            </td>
+                            <td className="py-3 px-3 text-secondary-text tabular-nums whitespace-nowrap">
+                              {formatShortDate(reg.registeredAt)}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              {reg.registrationStatus === "registered" ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={statusMutation.isPending}
+                                    onClick={() =>
+                                      statusMutation.mutate({
+                                        registrationId: reg.id,
+                                        status: "completed",
+                                      })
+                                    }
+                                  >
+                                    Complete
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-danger hover:text-danger"
+                                    disabled={statusMutation.isPending}
+                                    onClick={() =>
+                                      statusMutation.mutate({
+                                        registrationId: reg.id,
+                                        status: "cancelled",
+                                      })
+                                    }
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                              ) : reg.registrationStatus === "waitlisted" ||
+                                reg.registrationStatus === "pending" ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={statusMutation.isPending}
+                                  onClick={() =>
+                                    statusMutation.mutate({
+                                      registrationId: reg.id,
+                                      status: "registered",
+                                    })
+                                  }
+                                >
+                                  Approve
+                                </Button>
+                              ) : (
+                                <span className="text-secondary-text">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
               </div>
-            </Card>
-          </>
+            ))}
+          </div>
         )
       ) : activeTab === "teams" ? (
         isTeamsLoading ? (
@@ -867,6 +1071,8 @@ export function AdminParticipationPage() {
         hackathonOptions={hackathonOptions}
         initialHackathonId={hackathonFilter}
         initialStatusFilter={statusFilter}
+        initialYearFilter={yearFilter}
+        initialSemesterFilter={semesterFilter}
         onExported={({ registrationCount, teamRowCount, filename }) => {
           toast({
             variant: "success",

@@ -16,7 +16,12 @@ import {
   type AdminRegistrationRecord,
 } from "@/features/hackathons/types";
 import type { HackathonTeam } from "@/features/teams/types";
-import { ACADEMIC_YEARS } from "@/types/academic";
+import {
+  ACADEMIC_YEARS,
+  ALL_SEMESTERS,
+  YEAR_SEMESTERS,
+  type AcademicYear,
+} from "@/types/academic";
 import {
   buildParticipationExportSections,
   type ExportTemplate,
@@ -33,6 +38,8 @@ export interface ParticipationExportModalProps {
   hackathonOptions: ReadonlyArray<{ value: string; label: string }>;
   initialHackathonId: string;
   initialStatusFilter: string;
+  initialYearFilter?: string;
+  initialSemesterFilter?: string;
   onExported: (summary: {
     registrationCount: number;
     teamRowCount: number;
@@ -73,11 +80,14 @@ export function ParticipationExportModal({
   hackathonOptions,
   initialHackathonId,
   initialStatusFilter,
+  initialYearFilter = "all",
+  initialSemesterFilter = "all",
   onExported,
 }: ParticipationExportModalProps) {
   const [hackathonId, setHackathonId] = React.useState(initialHackathonId);
   const [statusScope, setStatusScope] = React.useState(initialStatusFilter);
-  const [yearScope, setYearScope] = React.useState("all");
+  const [yearScope, setYearScope] = React.useState(initialYearFilter);
+  const [semesterScope, setSemesterScope] = React.useState(initialSemesterFilter);
   const [template, setTemplate] = React.useState<ExportTemplate>("full");
   const [teamGrouping, setTeamGrouping] = React.useState<TeamGroupingMode>("grouped");
   const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
@@ -94,7 +104,8 @@ export function ParticipationExportModal({
     if (open) {
       setHackathonId(initialHackathonId);
       setStatusScope(initialStatusFilter);
-      setYearScope("all");
+      setYearScope(initialYearFilter);
+      setSemesterScope(initialSemesterFilter);
       setTemplate("full");
       setTeamGrouping("grouped");
       setExportFormat("xlsx");
@@ -106,6 +117,41 @@ export function ParticipationExportModal({
       );
     }
   }
+
+  const semesterOptions = React.useMemo(() => {
+    if (yearScope !== "all") {
+      const yearLabel = ACADEMIC_YEARS[Number(yearScope) - 1] as
+        | AcademicYear
+        | undefined;
+      if (yearLabel && YEAR_SEMESTERS[yearLabel]) {
+        return YEAR_SEMESTERS[yearLabel].map((label) => ({
+          value: String((ALL_SEMESTERS as readonly string[]).indexOf(label) + 1),
+          label,
+        }));
+      }
+    }
+    return ALL_SEMESTERS.map((label, idx) => ({
+      value: String(idx + 1),
+      label,
+    }));
+  }, [yearScope]);
+
+  const handleYearScopeChange = (nextYear: string) => {
+    setYearScope(nextYear);
+    if (nextYear !== "all") {
+      const yearLabel = ACADEMIC_YEARS[Number(nextYear) - 1] as
+        | AcademicYear
+        | undefined;
+      if (yearLabel && semesterScope !== "all") {
+        const validSemNums = YEAR_SEMESTERS[yearLabel].map((s) =>
+          String((ALL_SEMESTERS as readonly string[]).indexOf(s) + 1),
+        );
+        if (!validSemNums.includes(semesterScope)) {
+          setSemesterScope("all");
+        }
+      }
+    }
+  };
 
   const matchingRegistrations = React.useMemo(() => {
     return registrations.filter((reg) => {
@@ -123,21 +169,36 @@ export function ParticipationExportModal({
       if (yearScope !== "all" && String(reg.academicYearSnapshot) !== yearScope) {
         return false;
       }
+      if (
+        semesterScope !== "all" &&
+        String(reg.semesterSnapshot) !== semesterScope
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [registrations, hackathonId, statusScope, yearScope]);
+  }, [registrations, hackathonId, statusScope, yearScope, semesterScope]);
 
   const matchingTeams = React.useMemo(() => {
     return teams.filter((team) => {
       if (hackathonId !== "all" && team.hackathonId !== hackathonId) {
         return false;
       }
-      if (yearScope !== "all") {
-        return team.members.some((m) => String(m.academicYear) === yearScope);
+      if (
+        yearScope !== "all" &&
+        !team.members.some((m) => String(m.academicYear) === yearScope)
+      ) {
+        return false;
+      }
+      if (
+        semesterScope !== "all" &&
+        !team.members.some((m) => String(m.semester) === semesterScope)
+      ) {
+        return false;
       }
       return true;
     });
-  }, [teams, hackathonId, yearScope]);
+  }, [teams, hackathonId, yearScope, semesterScope]);
 
   const builtExport = React.useMemo(
     () =>
@@ -147,6 +208,7 @@ export function ParticipationExportModal({
         teams: matchingTeams,
         allTeams: teams,
         yearScope,
+        semesterScope,
         template,
         teamGrouping,
         includeRegistrations,
@@ -158,6 +220,7 @@ export function ParticipationExportModal({
       matchingTeams,
       teams,
       yearScope,
+      semesterScope,
       template,
       teamGrouping,
       includeRegistrations,
@@ -199,7 +262,7 @@ export function ParticipationExportModal({
           template === "attendance"
             ? `${departmentName} - Attendance & Check-In Sheet`
             : `${departmentName} - Participation Ledger`,
-        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`} | View: ${teamGrouping === "grouped" ? "Grouped by Team" : "Individual Rows"}`,
+        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`} | Sem: ${semesterScope === "all" ? "All" : `Sem ${semesterScope}`} | View: ${teamGrouping === "grouped" ? "Grouped by Team" : "Individual Rows"}`,
         generatedBy: `${departmentName} (${departmentCode}) Admin Console`,
       },
     });
@@ -245,7 +308,7 @@ export function ParticipationExportModal({
             onChange={(e) => handleHackathonChange(e.target.value)}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <Select
               label="Registration Status"
               options={[
@@ -260,14 +323,24 @@ export function ParticipationExportModal({
             <Select
               label="Academic Year"
               options={[
-                { value: "all", label: "All academic years" },
+                { value: "all", label: "All years" },
                 ...ACADEMIC_YEARS.map((label, idx) => ({
                   value: String(idx + 1),
                   label,
                 })),
               ]}
               value={yearScope}
-              onChange={(e) => setYearScope(e.target.value)}
+              onChange={(e) => handleYearScopeChange(e.target.value)}
+            />
+
+            <Select
+              label="Semester"
+              options={[
+                { value: "all", label: "All semesters" },
+                ...semesterOptions,
+              ]}
+              value={semesterScope}
+              onChange={(e) => setSemesterScope(e.target.value)}
             />
           </div>
 

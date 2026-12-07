@@ -12,6 +12,7 @@ export interface ParticipationExportBuildInput {
   teams: readonly HackathonTeam[];
   allTeams: readonly HackathonTeam[];
   yearScope: string;
+  semesterScope?: string;
   template: ExportTemplate;
   teamGrouping: TeamGroupingMode;
   includeRegistrations: boolean;
@@ -72,6 +73,7 @@ function buildGroupedRegistrationEntries(
   registrations: readonly AdminRegistrationRecord[],
   allTeams: readonly HackathonTeam[],
   yearScope: string,
+  semesterScope: string,
 ): Array<{
   primary: AdminRegistrationRecord;
   isTeam: boolean;
@@ -141,6 +143,9 @@ function buildGroupedRegistrationEntries(
       const sortedRoster = sortTeamMembers(group.matchedTeam.members);
       for (const m of sortedRoster) {
         if (yearScope !== "all" && String(m.academicYear) !== yearScope) {
+          continue;
+        }
+        if (semesterScope !== "all" && String(m.semester) !== semesterScope) {
           continue;
         }
         const linkedReg = regByStudentId.get(m.studentId);
@@ -218,6 +223,7 @@ export function buildParticipationExportSections(
     teams,
     allTeams,
     yearScope,
+    semesterScope = "all",
     template,
     teamGrouping,
     includeRegistrations,
@@ -226,7 +232,12 @@ export function buildParticipationExportSections(
 
   const groupedEntries =
     teamGrouping === "grouped"
-      ? buildGroupedRegistrationEntries(registrations, allTeams, yearScope)
+      ? buildGroupedRegistrationEntries(
+          registrations,
+          allTeams,
+          yearScope,
+          semesterScope,
+        )
       : null;
 
   const registrationEntryCount = groupedEntries
@@ -250,7 +261,8 @@ export function buildParticipationExportSections(
             "Team / Entry",
             "Participant / Teammates",
             "Register No(s).",
-            "Year / Sem",
+            "Year",
+            "Sem",
             "Competition",
             "Project Guide",
             "Status",
@@ -266,9 +278,8 @@ export function buildParticipationExportSections(
                   .join("\n")
               : entry.members[0]?.fullName ?? "Student",
             entry.members.map((m) => m.registerNumber).join("\n"),
-            entry.members
-              .map((m) => `Y${m.academicYear} · S${m.semester}`)
-              .join("\n"),
+            entry.members.map((m) => `Y${m.academicYear}`).join("\n"),
+            entry.members.map((m) => `S${m.semester}`).join("\n"),
             entry.primary.hackathon?.title ?? "Competition",
             entry.projectGuideLabel,
             entry.statuses.join(", "),
@@ -286,7 +297,8 @@ export function buildParticipationExportSections(
             "Participant / Teammates",
             "Register No(s).",
             "Department",
-            "Year / Sem",
+            "Year",
+            "Sem",
             "Competition",
             "Project Guide",
             "Mode",
@@ -317,9 +329,8 @@ export function buildParticipationExportSections(
               entry.primary.departmentSnapshot ||
                 entry.primary.student?.department ||
                 departmentName,
-              entry.members
-                .map((m) => `Y${m.academicYear} · S${m.semester}`)
-                .join("\n"),
+              entry.members.map((m) => `Y${m.academicYear}`).join("\n"),
+              entry.members.map((m) => `S${m.semester}`).join("\n"),
               entry.primary.hackathon?.title ?? "Competition",
               entry.projectGuideLabel,
               entry.primary.hackathon?.mode ?? "—",
@@ -420,10 +431,15 @@ export function buildParticipationExportSections(
             (m) => m.status === "accepted",
           ).length;
           const sortedMembers = sortTeamMembers(team.members);
-          const filteredMembers =
-            yearScope === "all"
-              ? sortedMembers
-              : sortedMembers.filter((m) => String(m.academicYear) === yearScope);
+          const filteredMembers = sortedMembers.filter((m) => {
+            if (yearScope !== "all" && String(m.academicYear) !== yearScope) {
+              return false;
+            }
+            if (semesterScope !== "all" && String(m.semester) !== semesterScope) {
+              return false;
+            }
+            return true;
+          });
           const leader = sortedMembers.find((m) => m.role === "leader");
           const membersSummary =
             filteredMembers.length > 0
@@ -454,10 +470,15 @@ export function buildParticipationExportSections(
         const acceptedCount = team.members.filter(
           (m) => m.status === "accepted",
         ).length;
-        const membersToWrite =
-          yearScope === "all"
-            ? team.members
-            : team.members.filter((m) => String(m.academicYear) === yearScope);
+        const membersToWrite = team.members.filter((m) => {
+          if (yearScope !== "all" && String(m.academicYear) !== yearScope) {
+            return false;
+          }
+          if (semesterScope !== "all" && String(m.semester) !== semesterScope) {
+            return false;
+          }
+          return true;
+        });
 
         if (membersToWrite.length === 0) {
           teamMemberRows.push([
