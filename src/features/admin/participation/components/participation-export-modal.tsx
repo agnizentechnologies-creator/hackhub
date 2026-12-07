@@ -5,19 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { Select } from "@/components/ui/select";
-import type { ExportFormat, ExportTableSection } from "@/lib/export-utils";
+import type { ExportFormat } from "@/lib/export-utils";
 import {
   exportTabularReport,
   getExportSubmitLabel,
   getFilenameHelperText,
 } from "@/lib/tabular-export";
-import { formatShortDate } from "@/lib/utils";
 import {
   REGISTRATION_STATUSES,
   type AdminRegistrationRecord,
 } from "@/features/hackathons/types";
 import type { HackathonTeam } from "@/features/teams/types";
 import { ACADEMIC_YEARS } from "@/types/academic";
+import {
+  buildParticipationExportSections,
+  type ExportTemplate,
+  type TeamGroupingMode,
+} from "../participation-export-builder";
 
 export interface ParticipationExportModalProps {
   open: boolean;
@@ -35,8 +39,6 @@ export interface ParticipationExportModalProps {
     filename: string;
   }) => void;
 }
-
-type ExportTemplate = "full" | "attendance";
 
 function buildDefaultFilename(
   departmentCode: string,
@@ -59,7 +61,7 @@ function buildDefaultFilename(
 
 /**
  * Structured form modal for configuring and downloading department registrations
- * and team rosters as an `.xlsx` workbook.
+ * and team rosters in Excel (.xlsx) and/or PDF (.pdf) format.
  */
 export function ParticipationExportModal({
   open,
@@ -77,6 +79,7 @@ export function ParticipationExportModal({
   const [statusScope, setStatusScope] = React.useState(initialStatusFilter);
   const [yearScope, setYearScope] = React.useState("all");
   const [template, setTemplate] = React.useState<ExportTemplate>("full");
+  const [teamGrouping, setTeamGrouping] = React.useState<TeamGroupingMode>("grouped");
   const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
   const [includeRegistrations, setIncludeRegistrations] = React.useState(true);
   const [includeTeams, setIncludeTeams] = React.useState(true);
@@ -93,6 +96,7 @@ export function ParticipationExportModal({
       setStatusScope(initialStatusFilter);
       setYearScope("all");
       setTemplate("full");
+      setTeamGrouping("grouped");
       setExportFormat("xlsx");
       setIncludeRegistrations(true);
       setIncludeTeams(true);
@@ -135,19 +139,36 @@ export function ParticipationExportModal({
     });
   }, [teams, hackathonId, yearScope]);
 
-  const matchingTeamRowsCount = React.useMemo(
+  const builtExport = React.useMemo(
     () =>
-      matchingTeams.reduce(
-        (total, team) => total + Math.max(1, team.members.length),
-        0,
-      ),
-    [matchingTeams],
+      buildParticipationExportSections({
+        departmentName,
+        registrations: matchingRegistrations,
+        teams: matchingTeams,
+        allTeams: teams,
+        yearScope,
+        template,
+        teamGrouping,
+        includeRegistrations,
+        includeTeams,
+      }),
+    [
+      departmentName,
+      matchingRegistrations,
+      matchingTeams,
+      teams,
+      yearScope,
+      template,
+      teamGrouping,
+      includeRegistrations,
+      includeTeams,
+    ],
   );
 
   const hasSelectedSheet = includeRegistrations || includeTeams;
   const totalExportRows =
-    (includeRegistrations ? matchingRegistrations.length : 0) +
-    (includeTeams ? matchingTeamRowsCount : 0);
+    (includeRegistrations ? builtExport.registrationEntryCount : 0) +
+    (includeTeams ? builtExport.teamRowCount : 0);
 
   const handleHackathonChange = (nextHackathonId: string) => {
     setHackathonId(nextHackathonId);
@@ -162,144 +183,6 @@ export function ParticipationExportModal({
     event.preventDefault();
     if (!hasSelectedSheet || totalExportRows === 0) return;
 
-    const sheets: ExportTableSection[] = [];
-
-    if (includeRegistrations) {
-      if (template === "attendance") {
-        sheets.push({
-          name: "Attendance Sheet",
-          headers: [
-            "S.No",
-            "Student ID",
-            "Student Name",
-            "Register No.",
-            "Year / Sem",
-            "Competition",
-            "Team",
-            "Status",
-            "Attendance",
-            "Remarks / Signature",
-          ],
-          rows: matchingRegistrations.map((reg, idx) => [
-            idx + 1,
-            reg.student?.studentUid || "—",
-            reg.student?.fullName ?? "Student",
-            reg.student?.registerNumber ?? "—",
-            `Y${reg.academicYearSnapshot} · S${reg.semesterSnapshot}`,
-            reg.hackathon?.title ?? "Competition",
-            reg.teamName ?? "Solo",
-            reg.registrationStatus,
-            "",
-            "",
-          ]),
-        });
-      } else {
-        sheets.push({
-          name: "Registrations",
-          headers: [
-            "S.No",
-            "Student ID",
-            "Student Name",
-            "Register No.",
-            "College Email",
-            "Department",
-            "Academic Year",
-            "Semester",
-            "Competition",
-            "Mode",
-            "Team",
-            "Registration Status",
-            "Registered Date",
-            "Last Updated",
-          ],
-          rows: matchingRegistrations.map((reg, idx) => [
-            idx + 1,
-            reg.student?.studentUid || "—",
-            reg.student?.fullName ?? "Student",
-            reg.student?.registerNumber ?? "—",
-            reg.student?.collegeEmail ?? "—",
-            reg.departmentSnapshot || reg.student?.department || departmentName,
-            `Year ${reg.academicYearSnapshot}`,
-            `Semester ${reg.semesterSnapshot}`,
-            reg.hackathon?.title ?? "Competition",
-            reg.hackathon?.mode ?? "—",
-            reg.teamName ?? "Solo",
-            reg.registrationStatus,
-            formatShortDate(reg.registeredAt),
-            formatShortDate(reg.updatedAt),
-          ]),
-        });
-      }
-    }
-
-    let exportedTeamRows = 0;
-    if (includeTeams) {
-      const teamMemberRows: Array<Array<string | number>> = [];
-      for (const team of matchingTeams) {
-        const acceptedCount = team.members.filter(
-          (m) => m.status === "accepted",
-        ).length;
-        const membersToWrite =
-          yearScope === "all"
-            ? team.members
-            : team.members.filter((m) => String(m.academicYear) === yearScope);
-
-        if (membersToWrite.length === 0) {
-          teamMemberRows.push([
-            team.name,
-            team.hackathonTitle,
-            team.department,
-            team.status === "locked" ? "Locked" : "Forming",
-            `${acceptedCount} / ${team.maxTeamSize}`,
-            "—",
-            "—",
-            "—",
-            "—",
-            "—",
-            "—",
-            formatShortDate(team.createdAt),
-          ]);
-          continue;
-        }
-
-        for (const member of membersToWrite) {
-          teamMemberRows.push([
-            team.name,
-            team.hackathonTitle,
-            team.department,
-            team.status === "locked" ? "Locked" : "Forming",
-            `${acceptedCount} / ${team.maxTeamSize}`,
-            member.fullName,
-            member.registerNumber,
-            member.role === "leader" ? "Leader" : "Member",
-            member.status === "accepted" ? "Accepted" : "Pending",
-            `Year ${member.academicYear}`,
-            `Semester ${member.semester}`,
-            formatShortDate(team.createdAt),
-          ]);
-        }
-      }
-      exportedTeamRows = teamMemberRows.length;
-      sheets.push({
-        name: "Team Rosters",
-        headers: [
-          "Team Name",
-          "Competition",
-          "Department",
-          "Team Status",
-          "Accepted / Max Size",
-          "Member Name",
-          "Register No.",
-          "Role",
-          "Invite Status",
-          "Academic Year",
-          "Semester",
-          "Team Created Date",
-        ],
-        rows: teamMemberRows,
-      });
-    }
-
     const selectedCompetition =
       hackathonId === "all"
         ? "All department competitions"
@@ -310,19 +193,19 @@ export function ParticipationExportModal({
       filenameBase: filename,
       fallbackBaseName: "hackhub-registrations",
       format: exportFormat,
-      sections: sheets,
+      sections: builtExport.sections,
       pdfOptions: {
         title:
           template === "attendance"
             ? `${departmentName} - Attendance & Check-In Sheet`
             : `${departmentName} - Participation Ledger`,
-        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`}`,
+        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`} | View: ${teamGrouping === "grouped" ? "Grouped by Team" : "Individual Rows"}`,
         generatedBy: `${departmentName} (${departmentCode}) Admin Console`,
       },
     });
     onExported({
-      registrationCount: includeRegistrations ? matchingRegistrations.length : 0,
-      teamRowCount: exportedTeamRows,
+      registrationCount: includeRegistrations ? builtExport.registrationEntryCount : 0,
+      teamRowCount: includeTeams ? builtExport.teamRowCount : 0,
       filename: result.filesLabel,
     });
     onClose();
@@ -345,7 +228,7 @@ export function ParticipationExportModal({
             Download Registered Details
           </h2>
           <p className="text-xs text-secondary-text">
-            Choose format, competition filters, layout, and file name for{" "}
+            Choose format, competition filters, team layout, and file name for{" "}
             <span className="font-medium text-primary">{departmentName}</span>.
           </p>
         </div>
@@ -388,21 +271,39 @@ export function ParticipationExportModal({
             />
           </div>
 
-          <Select
-            label="Sheet Format"
-            options={[
-              {
-                value: "full",
-                label: "Full Registered Details (email, UID, mode, timestamps)",
-              },
-              {
-                value: "attendance",
-                label: "Attendance / Check-In Sheet (sign-in & remarks columns)",
-              },
-            ]}
-            value={template}
-            onChange={(e) => setTemplate(e.target.value as ExportTemplate)}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Select
+              label="Sheet Format"
+              options={[
+                {
+                  value: "full",
+                  label: "Full Registered Details",
+                },
+                {
+                  value: "attendance",
+                  label: "Attendance / Check-In Sheet",
+                },
+              ]}
+              value={template}
+              onChange={(e) => setTemplate(e.target.value as ExportTemplate)}
+            />
+
+            <Select
+              label="Team Entries Layout"
+              options={[
+                {
+                  value: "grouped",
+                  label: "One entry per team (Recommended)",
+                },
+                {
+                  value: "individual",
+                  label: "Separate row per teammate",
+                },
+              ]}
+              value={teamGrouping}
+              onChange={(e) => setTeamGrouping(e.target.value as TeamGroupingMode)}
+            />
+          </div>
 
           <fieldset className="space-y-2">
             <legend className="block text-xs font-medium text-primary">
@@ -423,7 +324,8 @@ export function ParticipationExportModal({
                     Registrations
                   </span>
                   <span className="text-secondary-text tabular-nums">
-                    {matchingRegistrations.length} matching records
+                    {builtExport.registrationEntryCount}{" "}
+                    {teamGrouping === "grouped" ? "entries" : "records"}
                   </span>
                 </span>
               </label>
@@ -442,14 +344,15 @@ export function ParticipationExportModal({
                     Team Rosters
                   </span>
                   <span className="text-secondary-text tabular-nums">
-                    {matchingTeams.length} teams · {matchingTeamRowsCount} rows
+                    {matchingTeams.length} teams · {builtExport.teamRowCount}{" "}
+                    {teamGrouping === "grouped" ? "entries" : "rows"}
                   </span>
                 </span>
               </label>
             </div>
             {!hasSelectedSheet && (
               <p className="text-xs text-danger" role="alert">
-                Select at least one sheet to include in the Excel file.
+                Select at least one sheet to include in the export.
               </p>
             )}
           </fieldset>
@@ -468,8 +371,10 @@ export function ParticipationExportModal({
         <div className="rounded-md border border-border bg-muted/45 px-3.5 py-2.5 text-xs text-secondary-text flex flex-wrap items-center justify-between gap-2">
           <span>Ready to export:</span>
           <span className="font-mono font-medium text-primary tabular-nums">
-            {includeRegistrations ? matchingRegistrations.length : 0} registrations ·{" "}
-            {includeTeams ? matchingTeamRowsCount : 0} team rows
+            {includeRegistrations ? builtExport.registrationEntryCount : 0} registration{" "}
+            {teamGrouping === "grouped" ? "entries" : "rows"} ·{" "}
+            {includeTeams ? builtExport.teamRowCount : 0} team{" "}
+            {teamGrouping === "grouped" ? "entries" : "rows"}
           </span>
         </div>
 

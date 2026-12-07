@@ -33,15 +33,11 @@ const CELL_PAD_Y = 4.5;
 const FONT_CHAR_WIDTH_RATIO = 0.52;
 
 /**
- * Sanitizes strings into printable WinAnsi / ASCII PDF text, replacing common
- * Unicode dashes/bullets/quotes and stripping control characters.
+ * Sanitizes a single line into printable WinAnsi / ASCII PDF text, replacing
+ * common Unicode dashes/bullets/quotes and stripping control characters.
  */
-export function normalizePdfText(value: ExportCellValue): string {
-  if (value === null || value === undefined) return "";
-  const raw = String(value)
-    .replaceAll("\r\n", " ")
-    .replaceAll("\n", " ")
-    .replaceAll("\r", " ")
+function normalizeSingleLine(rawLine: string): string {
+  const replaced = rawLine
     .replaceAll("\t", " ")
     .replaceAll("\u2014", "-")
     .replaceAll("\u2013", "-")
@@ -54,20 +50,40 @@ export function normalizePdfText(value: ExportCellValue): string {
     .replaceAll("\u2026", "...");
 
   let out = "";
-  for (let i = 0; i < raw.length; i++) {
-    const code = raw.charCodeAt(i);
+  for (let i = 0; i < replaced.length; i++) {
+    const code = replaced.charCodeAt(i);
     if (code >= 0x20 && code <= 0x7e) {
-      out += raw[i];
+      out += replaced[i];
     } else if (code > 0x7e) {
-      const folded = raw[i].normalize("NFKD").replace(/[^\x20-\x7e]/g, "");
+      const folded = replaced[i].normalize("NFKD").replace(/[^\x20-\x7e]/g, "");
       out += folded || " ";
     }
   }
   return out.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Sanitizes strings into printable WinAnsi / ASCII PDF text.
+ * Preserves explicit newline breaks when `preserveNewlines` is true.
+ */
+export function normalizePdfText(
+  value: ExportCellValue,
+  preserveNewlines = false,
+): string {
+  if (value === null || value === undefined) return "";
+  const unified = String(value).replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+  if (!preserveNewlines) {
+    return normalizeSingleLine(unified.replaceAll("\n", " "));
+  }
+  return unified
+    .split("\n")
+    .map((line) => normalizeSingleLine(line))
+    .filter((line, idx, arr) => line.length > 0 || arr.length === 1 || idx === 0)
+    .join("\n");
+}
+
 function escapePdfLiteral(input: string): string {
-  return normalizePdfText(input)
+  return normalizePdfText(input, false)
     .replaceAll("\\", "\\\\")
     .replaceAll("(", "\\(")
     .replaceAll(")", "\\)");
@@ -77,24 +93,16 @@ function fmt(n: number): string {
   return n.toFixed(2);
 }
 
-function wrapTextToWidth(
-  text: string,
-  maxWidthPt: number,
-  fontSizePt: number,
-  maxLines = 4,
+function wrapSingleParagraph(
+  paragraph: string,
+  maxChars: number,
+  remainingSlots: number,
 ): string[] {
-  const normalized = normalizePdfText(text);
-  if (!normalized) return [""];
+  if (remainingSlots <= 0) return [];
+  if (!paragraph) return [""];
+  if (paragraph.length <= maxChars) return [paragraph];
 
-  const usableWidth = Math.max(12, maxWidthPt);
-  const maxChars = Math.max(
-    4,
-    Math.floor(usableWidth / (fontSizePt * FONT_CHAR_WIDTH_RATIO)),
-  );
-
-  if (normalized.length <= maxChars) return [normalized];
-
-  const words = normalized.split(" ");
+  const words = paragraph.split(" ");
   const lines: string[] = [];
   let current = "";
 
@@ -104,7 +112,7 @@ function wrapTextToWidth(
         current = word;
       } else {
         let rest = word;
-        while (rest.length > maxChars && lines.length < maxLines - 1) {
+        while (rest.length > maxChars && lines.length < remainingSlots - 1) {
           lines.push(rest.slice(0, maxChars));
           rest = rest.slice(maxChars);
         }
@@ -114,14 +122,14 @@ function wrapTextToWidth(
       current = `${current} ${word}`;
     } else {
       lines.push(current);
-      if (lines.length >= maxLines) {
+      if (lines.length >= remainingSlots) {
         break;
       }
       if (word.length <= maxChars) {
         current = word;
       } else {
         let rest = word;
-        while (rest.length > maxChars && lines.length < maxLines - 1) {
+        while (rest.length > maxChars && lines.length < remainingSlots - 1) {
           lines.push(rest.slice(0, maxChars));
           rest = rest.slice(maxChars);
         }
@@ -129,22 +137,50 @@ function wrapTextToWidth(
       }
     }
 
-    if (lines.length >= maxLines) {
+    if (lines.length >= remainingSlots) {
       break;
     }
   }
 
-  if (current && lines.length < maxLines) {
+  if (current && lines.length < remainingSlots) {
     lines.push(current);
   }
 
-  if (lines.length === maxLines) {
-    const joined = lines.join(" ");
-    if (joined.length < normalized.length) {
-      const last = lines[maxLines - 1];
-      lines[maxLines - 1] =
-        last.length > 3 ? `${last.slice(0, Math.max(1, maxChars - 3))}...` : last;
-    }
+  return lines.length > 0 ? lines : [""];
+}
+
+function wrapTextToWidth(
+  text: string,
+  maxWidthPt: number,
+  fontSizePt: number,
+  maxLines = 12,
+): string[] {
+  const normalized = normalizePdfText(text, true);
+  if (!normalized) return [""];
+
+  const usableWidth = Math.max(12, maxWidthPt);
+  const maxChars = Math.max(
+    4,
+    Math.floor(usableWidth / (fontSizePt * FONT_CHAR_WIDTH_RATIO)),
+  );
+
+  const paragraphs = normalized.split("\n");
+  const lines: string[] = [];
+
+  for (const paragraph of paragraphs) {
+    if (lines.length >= maxLines) break;
+    const wrapped = wrapSingleParagraph(
+      paragraph,
+      maxChars,
+      maxLines - lines.length,
+    );
+    lines.push(...wrapped);
+  }
+
+  if (lines.length === maxLines && paragraphs.join(" ").length > lines.join(" ").length) {
+    const last = lines[maxLines - 1];
+    lines[maxLines - 1] =
+      last.length > 3 ? `${last.slice(0, Math.max(1, maxChars - 3))}...` : last;
   }
 
   return lines.length > 0 ? lines : [""];
@@ -159,12 +195,15 @@ function computeColumnWidths(section: ExportTableSection): number[] {
     let maxCellLen = headerLen;
     const sampleLimit = Math.min(section.rows.length, 40);
     for (let r = 0; r < sampleLimit; r++) {
-      const len = normalizePdfText(section.rows[r]?.[c]).length;
-      if (len > maxCellLen) maxCellLen = len;
+      const cellText = normalizePdfText(section.rows[r]?.[c], true);
+      const longestLine = cellText
+        .split("\n")
+        .reduce((acc, line) => Math.max(acc, line.length), 0);
+      if (longestLine > maxCellLen) maxCellLen = longestLine;
     }
 
-    // Compact columns like S.No stay tight while longer columns share extra space.
-    const clamped = Math.max(5, Math.min(34, Math.max(headerLen + 2, maxCellLen)));
+    // Compact columns like S.No stay tight while longer teammate columns share extra space.
+    const clamped = Math.max(5, Math.min(46, Math.max(headerLen + 2, maxCellLen)));
     weights[c] = clamped;
   }
 
@@ -235,7 +274,7 @@ function drawTableRow(
 ): number {
   const fontName = options.isHeader ? "/F2" : "/F1";
   const fontSize = options.isHeader ? HEADER_FONT_SIZE : BODY_FONT_SIZE;
-  const maxLines = options.isHeader ? 2 : 4;
+  const maxLines = options.isHeader ? 2 : 12;
 
   const wrappedPerCol = colWidths.map((w, idx) =>
     wrapTextToWidth(cells[idx] ?? "", w - CELL_PAD_X * 2, fontSize, maxLines),
@@ -301,7 +340,7 @@ function estimateRowHeight(
   isHeader = false,
 ): number {
   const fontSize = isHeader ? HEADER_FONT_SIZE : BODY_FONT_SIZE;
-  const maxLines = isHeader ? 2 : 4;
+  const maxLines = isHeader ? 2 : 12;
   let maxRowLines = 1;
   for (let c = 0; c < colWidths.length; c++) {
     const lines = wrapTextToWidth(
@@ -380,7 +419,7 @@ export function buildPdfDocumentBytes(
 
     for (let rIdx = 0; rIdx < section.rows.length; rIdx++) {
       const rowCells = colWidths.map((_w, c) =>
-        normalizePdfText(section.rows[rIdx]?.[c]),
+        normalizePdfText(section.rows[rIdx]?.[c], true),
       );
       const neededHeight = estimateRowHeight(rowCells, colWidths, false);
 

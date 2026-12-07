@@ -1,0 +1,497 @@
+import type { ExportTableSection } from "@/lib/export-utils";
+import { formatShortDate } from "@/lib/utils";
+import type { AdminRegistrationRecord } from "@/features/hackathons/types";
+import type { HackathonTeam, TeamMember } from "@/features/teams/types";
+
+export type ExportTemplate = "full" | "attendance";
+export type TeamGroupingMode = "grouped" | "individual";
+
+export interface ParticipationExportBuildInput {
+  departmentName: string;
+  registrations: readonly AdminRegistrationRecord[];
+  teams: readonly HackathonTeam[];
+  allTeams: readonly HackathonTeam[];
+  yearScope: string;
+  template: ExportTemplate;
+  teamGrouping: TeamGroupingMode;
+  includeRegistrations: boolean;
+  includeTeams: boolean;
+}
+
+export interface ParticipationExportBuildResult {
+  sections: ExportTableSection[];
+  registrationEntryCount: number;
+  teamRowCount: number;
+}
+
+interface ConsolidatedMemberLine {
+  studentId: string;
+  studentUid: string;
+  fullName: string;
+  registerNumber: string;
+  collegeEmail: string;
+  academicYear: number;
+  semester: number;
+  roleLabel: string;
+}
+
+function findMatchingTeamForRegistration(
+  reg: AdminRegistrationRecord,
+  allTeams: readonly HackathonTeam[],
+): HackathonTeam | null {
+  const byMember = allTeams.find(
+    (team) =>
+      team.hackathonId === reg.hackathonId &&
+      team.members.some((m) => m.studentId === reg.studentId),
+  );
+  if (byMember) return byMember;
+
+  const regTeamName = reg.teamName?.trim().toLowerCase();
+  if (!regTeamName) return null;
+
+  return (
+    allTeams.find(
+      (team) =>
+        team.hackathonId === reg.hackathonId &&
+        team.name.trim().toLowerCase() === regTeamName,
+    ) ?? null
+  );
+}
+
+function sortTeamMembers(members: readonly TeamMember[]): TeamMember[] {
+  return [...members].sort((a, b) => {
+    if (a.role === "leader" && b.role !== "leader") return -1;
+    if (b.role === "leader" && a.role !== "leader") return 1;
+    if (a.status === "accepted" && b.status !== "accepted") return -1;
+    if (b.status === "accepted" && a.status !== "accepted") return 1;
+    return a.fullName.localeCompare(b.fullName);
+  });
+}
+
+function buildGroupedRegistrationEntries(
+  registrations: readonly AdminRegistrationRecord[],
+  allTeams: readonly HackathonTeam[],
+  yearScope: string,
+): Array<{
+  primary: AdminRegistrationRecord;
+  isTeam: boolean;
+  teamLabel: string;
+  members: ConsolidatedMemberLine[];
+  statuses: string[];
+}> {
+  const groups = new Map<
+    string,
+    {
+      matchedTeam: HackathonTeam | null;
+      teamDisplayName: string;
+      regs: AdminRegistrationRecord[];
+    }
+  >();
+
+  for (const reg of registrations) {
+    const matchedTeam = findMatchingTeamForRegistration(reg, allTeams);
+    const trimmedName = reg.teamName?.trim() ?? "";
+
+    let key: string;
+    let displayName: string;
+    if (matchedTeam) {
+      key = `team:${matchedTeam.id}`;
+      displayName = matchedTeam.name;
+    } else if (trimmedName) {
+      key = `named:${reg.hackathonId}:${trimmedName.toLowerCase()}`;
+      displayName = trimmedName;
+    } else {
+      key = `solo:${reg.id}`;
+      displayName = "Solo";
+    }
+
+    const existing = groups.get(key);
+    if (existing) {
+      existing.regs.push(reg);
+    } else {
+      groups.set(key, {
+        matchedTeam,
+        teamDisplayName: displayName,
+        regs: [reg],
+      });
+    }
+  }
+
+  const entries: Array<{
+    primary: AdminRegistrationRecord;
+    isTeam: boolean;
+    teamLabel: string;
+    members: ConsolidatedMemberLine[];
+    statuses: string[];
+  }> = [];
+
+  for (const group of groups.values()) {
+    const primary = group.regs[0];
+    const regByStudentId = new Map<string, AdminRegistrationRecord>();
+    for (const reg of group.regs) {
+      regByStudentId.set(reg.studentId, reg);
+    }
+
+    const isTeam = Boolean(group.matchedTeam) || group.regs.length > 1 || Boolean(primary.teamName?.trim());
+    const memberMap = new Map<string, ConsolidatedMemberLine>();
+
+    if (group.matchedTeam) {
+      const sortedRoster = sortTeamMembers(group.matchedTeam.members);
+      for (const m of sortedRoster) {
+        if (yearScope !== "all" && String(m.academicYear) !== yearScope) {
+          continue;
+        }
+        const linkedReg = regByStudentId.get(m.studentId);
+        memberMap.set(m.studentId || m.registerNumber, {
+          studentId: m.studentId,
+          studentUid: linkedReg?.student?.studentUid || "—",
+          fullName: linkedReg?.student?.fullName || m.fullName,
+          registerNumber: linkedReg?.student?.registerNumber || m.registerNumber,
+          collegeEmail: linkedReg?.student?.collegeEmail || "",
+          academicYear: linkedReg?.academicYearSnapshot ?? m.academicYear,
+          semester: linkedReg?.semesterSnapshot ?? m.semester,
+          roleLabel:
+            m.role === "leader"
+              ? "Leader"
+              : m.status === "pending"
+                ? "Pending"
+                : "Member",
+        });
+      }
+    }
+
+    for (const reg of group.regs) {
+      const key = reg.studentId || reg.id;
+      if (!memberMap.has(key)) {
+        memberMap.set(key, {
+          studentId: reg.studentId,
+          studentUid: reg.student?.studentUid || "—",
+          fullName: reg.student?.fullName ?? "Student",
+          registerNumber: reg.student?.registerNumber ?? "—",
+          collegeEmail: reg.student?.collegeEmail ?? "",
+          academicYear: reg.academicYearSnapshot,
+          semester: reg.semesterSnapshot,
+          roleLabel: isTeam ? "Member" : "Solo",
+        });
+      }
+    }
+
+    const members = Array.from(memberMap.values());
+    const statuses = Array.from(
+      new Set(group.regs.map((r) => r.registrationStatus)),
+    );
+
+    entries.push({
+      primary,
+      isTeam,
+      teamLabel: isTeam
+        ? `${group.teamDisplayName} (${members.length})`
+        : "Solo",
+      members,
+      statuses,
+    });
+  }
+
+  return entries;
+}
+
+/**
+ * Computes live preview counts and builds structured Excel/PDF sections for
+ * Admin Participation Management.
+ */
+export function buildParticipationExportSections(
+  input: ParticipationExportBuildInput,
+): ParticipationExportBuildResult {
+  const {
+    departmentName,
+    registrations,
+    teams,
+    allTeams,
+    yearScope,
+    template,
+    teamGrouping,
+    includeRegistrations,
+    includeTeams,
+  } = input;
+
+  const groupedEntries =
+    teamGrouping === "grouped"
+      ? buildGroupedRegistrationEntries(registrations, allTeams, yearScope)
+      : null;
+
+  const registrationEntryCount = groupedEntries
+    ? groupedEntries.length
+    : registrations.length;
+
+  const teamRowCount =
+    teamGrouping === "grouped"
+      ? teams.length
+      : teams.reduce((total, team) => total + Math.max(1, team.members.length), 0);
+
+  const sections: ExportTableSection[] = [];
+
+  if (includeRegistrations) {
+    if (groupedEntries) {
+      if (template === "attendance") {
+        sections.push({
+          name: "Attendance Sheet (By Team)",
+          headers: [
+            "S.No",
+            "Team / Entry",
+            "Participant / Teammates",
+            "Register No(s).",
+            "Year / Sem",
+            "Competition",
+            "Status",
+            "Attendance",
+            "Remarks / Signature",
+          ],
+          rows: groupedEntries.map((entry, idx) => [
+            idx + 1,
+            entry.teamLabel,
+            entry.isTeam
+              ? entry.members
+                  .map((m, mIdx) => `${mIdx + 1}. ${m.fullName} [${m.roleLabel}]`)
+                  .join("\n")
+              : entry.members[0]?.fullName ?? "Student",
+            entry.members.map((m) => m.registerNumber).join("\n"),
+            entry.members
+              .map((m) => `Y${m.academicYear} · S${m.semester}`)
+              .join("\n"),
+            entry.primary.hackathon?.title ?? "Competition",
+            entry.statuses.join(", "),
+            "",
+            "",
+          ]),
+        });
+      } else {
+        sections.push({
+          name: "Registrations (By Team)",
+          headers: [
+            "S.No",
+            "Team / Entry",
+            "Student ID(s)",
+            "Participant / Teammates",
+            "Register No(s).",
+            "Department",
+            "Year / Sem",
+            "Competition",
+            "Mode",
+            "Status",
+            "Registered Date",
+          ],
+          rows: groupedEntries.map((entry, idx) => [
+            idx + 1,
+            entry.teamLabel,
+            entry.members.map((m) => m.studentUid).join("\n"),
+            entry.isTeam
+              ? entry.members
+                  .map(
+                    (m, mIdx) =>
+                      `${mIdx + 1}. ${m.fullName} [${m.roleLabel}]${m.collegeEmail ? ` - ${m.collegeEmail}` : ""}`,
+                  )
+                  .join("\n")
+              : `${entry.members[0]?.fullName ?? "Student"}${entry.members[0]?.collegeEmail ? `\n${entry.members[0].collegeEmail}` : ""}`,
+            entry.members.map((m) => m.registerNumber).join("\n"),
+            entry.primary.departmentSnapshot ||
+              entry.primary.student?.department ||
+              departmentName,
+            entry.members
+              .map((m) => `Y${m.academicYear} · S${m.semester}`)
+              .join("\n"),
+            entry.primary.hackathon?.title ?? "Competition",
+            entry.primary.hackathon?.mode ?? "—",
+            entry.statuses.join(", "),
+            formatShortDate(entry.primary.registeredAt),
+          ]),
+        });
+      }
+    } else if (template === "attendance") {
+      sections.push({
+        name: "Attendance Sheet",
+        headers: [
+          "S.No",
+          "Student ID",
+          "Student Name",
+          "Register No.",
+          "Year / Sem",
+          "Competition",
+          "Team",
+          "Status",
+          "Attendance",
+          "Remarks / Signature",
+        ],
+        rows: registrations.map((reg, idx) => [
+          idx + 1,
+          reg.student?.studentUid || "—",
+          reg.student?.fullName ?? "Student",
+          reg.student?.registerNumber ?? "—",
+          `Y${reg.academicYearSnapshot} · S${reg.semesterSnapshot}`,
+          reg.hackathon?.title ?? "Competition",
+          reg.teamName ?? "Solo",
+          reg.registrationStatus,
+          "",
+          "",
+        ]),
+      });
+    } else {
+      sections.push({
+        name: "Registrations",
+        headers: [
+          "S.No",
+          "Student ID",
+          "Student Name",
+          "Register No.",
+          "College Email",
+          "Department",
+          "Academic Year",
+          "Semester",
+          "Competition",
+          "Mode",
+          "Team",
+          "Registration Status",
+          "Registered Date",
+          "Last Updated",
+        ],
+        rows: registrations.map((reg, idx) => [
+          idx + 1,
+          reg.student?.studentUid || "—",
+          reg.student?.fullName ?? "Student",
+          reg.student?.registerNumber ?? "—",
+          reg.student?.collegeEmail ?? "—",
+          reg.departmentSnapshot || reg.student?.department || departmentName,
+          `Year ${reg.academicYearSnapshot}`,
+          `Semester ${reg.semesterSnapshot}`,
+          reg.hackathon?.title ?? "Competition",
+          reg.hackathon?.mode ?? "—",
+          reg.teamName ?? "Solo",
+          reg.registrationStatus,
+          formatShortDate(reg.registeredAt),
+          formatShortDate(reg.updatedAt),
+        ]),
+      });
+    }
+  }
+
+  if (includeTeams) {
+    if (teamGrouping === "grouped") {
+      sections.push({
+        name: "Team Rosters",
+        headers: [
+          "S.No",
+          "Team Name",
+          "Competition",
+          "Department",
+          "Team Status",
+          "Size",
+          "Team Leader",
+          "All Teammates",
+          "Created Date",
+        ],
+        rows: teams.map((team, idx) => {
+          const acceptedCount = team.members.filter(
+            (m) => m.status === "accepted",
+          ).length;
+          const sortedMembers = sortTeamMembers(team.members);
+          const filteredMembers =
+            yearScope === "all"
+              ? sortedMembers
+              : sortedMembers.filter((m) => String(m.academicYear) === yearScope);
+          const leader = sortedMembers.find((m) => m.role === "leader");
+          const membersSummary =
+            filteredMembers.length > 0
+              ? filteredMembers
+                  .map(
+                    (m, mIdx) =>
+                      `${mIdx + 1}. ${m.fullName} (${m.registerNumber}) · Y${m.academicYear}/S${m.semester} · ${m.role === "leader" ? "Leader" : m.status === "accepted" ? "Accepted" : "Pending"}`,
+                  )
+                  .join("\n")
+              : "—";
+
+          return [
+            idx + 1,
+            team.name,
+            team.hackathonTitle,
+            team.department,
+            team.status === "locked" ? "Locked" : "Forming",
+            `${acceptedCount} / ${team.maxTeamSize}`,
+            leader ? `${leader.fullName} (${leader.registerNumber})` : "—",
+            membersSummary,
+            formatShortDate(team.createdAt),
+          ];
+        }),
+      });
+    } else {
+      const teamMemberRows: Array<Array<string | number>> = [];
+      for (const team of teams) {
+        const acceptedCount = team.members.filter(
+          (m) => m.status === "accepted",
+        ).length;
+        const membersToWrite =
+          yearScope === "all"
+            ? team.members
+            : team.members.filter((m) => String(m.academicYear) === yearScope);
+
+        if (membersToWrite.length === 0) {
+          teamMemberRows.push([
+            team.name,
+            team.hackathonTitle,
+            team.department,
+            team.status === "locked" ? "Locked" : "Forming",
+            `${acceptedCount} / ${team.maxTeamSize}`,
+            "—",
+            "—",
+            "—",
+            "—",
+            "—",
+            "—",
+            formatShortDate(team.createdAt),
+          ]);
+          continue;
+        }
+
+        for (const member of membersToWrite) {
+          teamMemberRows.push([
+            team.name,
+            team.hackathonTitle,
+            team.department,
+            team.status === "locked" ? "Locked" : "Forming",
+            `${acceptedCount} / ${team.maxTeamSize}`,
+            member.fullName,
+            member.registerNumber,
+            member.role === "leader" ? "Leader" : "Member",
+            member.status === "accepted" ? "Accepted" : "Pending",
+            `Year ${member.academicYear}`,
+            `Semester ${member.semester}`,
+            formatShortDate(team.createdAt),
+          ]);
+        }
+      }
+
+      sections.push({
+        name: "Team Rosters",
+        headers: [
+          "Team Name",
+          "Competition",
+          "Department",
+          "Team Status",
+          "Accepted / Max Size",
+          "Member Name",
+          "Register No.",
+          "Role",
+          "Invite Status",
+          "Academic Year",
+          "Semester",
+          "Team Created Date",
+        ],
+        rows: teamMemberRows,
+      });
+    }
+  }
+
+  return {
+    sections,
+    registrationEntryCount,
+    teamRowCount,
+  };
+}
