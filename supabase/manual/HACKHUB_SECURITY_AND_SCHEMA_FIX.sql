@@ -233,15 +233,33 @@ ALTER TABLE public.hackathons ADD COLUMN IF NOT EXISTS event_url text;
 ALTER TABLE public.hackathons ADD COLUMN IF NOT EXISTS registration_url text;
 ALTER TABLE public.hackathons ADD COLUMN IF NOT EXISTS submission_deadline timestamptz;
 
+UPDATE public.hackathons
+SET
+  event_url = nullif(pg_catalog.btrim(event_url), ''),
+  registration_url = nullif(pg_catalog.btrim(registration_url), '')
+WHERE event_url IS NOT NULL OR registration_url IS NOT NULL;
+
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_event_url_http;
 ALTER TABLE public.hackathons
   ADD CONSTRAINT hackathons_event_url_http
-  CHECK (event_url IS NULL OR event_url ~* '^https?://[^\s@]{1,1000}$');
+  CHECK (
+    event_url IS NULL
+    OR (
+      event_url ~* '^https?://[^\s@]+$'
+      AND pg_catalog.char_length(event_url) <= 1024
+    )
+  );
 
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_registration_url_http;
 ALTER TABLE public.hackathons
   ADD CONSTRAINT hackathons_registration_url_http
-  CHECK (registration_url IS NULL OR registration_url ~* '^https?://[^\s@]{1,1000}$');
+  CHECK (
+    registration_url IS NULL
+    OR (
+      registration_url ~* '^https?://[^\s@]+$'
+      AND pg_catalog.char_length(registration_url) <= 1024
+    )
+  );
 
 ALTER TABLE public.hackathons DROP CONSTRAINT IF EXISTS hackathons_text_bounds_valid;
 ALTER TABLE public.hackathons
