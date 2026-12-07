@@ -280,30 +280,39 @@ export function buildParticipationExportSections(
             "Status",
             "Registered Date",
           ],
-          rows: groupedEntries.map((entry, idx) => [
-            idx + 1,
-            entry.teamLabel,
-            entry.members.map((m) => m.studentUid).join("\n"),
-            entry.isTeam
-              ? entry.members
-                  .map(
-                    (m, mIdx) =>
-                      `${mIdx + 1}. ${m.fullName} [${m.roleLabel}]${m.collegeEmail ? ` - ${m.collegeEmail}` : ""}`,
-                  )
-                  .join("\n")
-              : `${entry.members[0]?.fullName ?? "Student"}${entry.members[0]?.collegeEmail ? `\n${entry.members[0].collegeEmail}` : ""}`,
-            entry.members.map((m) => m.registerNumber).join("\n"),
-            entry.primary.departmentSnapshot ||
-              entry.primary.student?.department ||
-              departmentName,
-            entry.members
-              .map((m) => `Y${m.academicYear} · S${m.semester}`)
-              .join("\n"),
-            entry.primary.hackathon?.title ?? "Competition",
-            entry.primary.hackathon?.mode ?? "—",
-            entry.statuses.join(", "),
-            formatShortDate(entry.primary.registeredAt),
-          ]),
+          rows: groupedEntries.map((entry, idx) => {
+            const studentUids = Array.from(
+              new Set(
+                entry.members
+                  .map((m) => m.studentUid)
+                  .filter((uid) => Boolean(uid) && uid !== "—"),
+              ),
+            );
+            return [
+              idx + 1,
+              entry.teamLabel,
+              studentUids.length > 0 ? studentUids.join("\n") : "—",
+              entry.isTeam
+                ? entry.members
+                    .map(
+                      (m, mIdx) =>
+                        `${mIdx + 1}. ${m.fullName} [${m.roleLabel}]${m.collegeEmail ? ` - ${m.collegeEmail}` : ""}`,
+                    )
+                    .join("\n")
+                : `${entry.members[0]?.fullName ?? "Student"}${entry.members[0]?.collegeEmail ? `\n${entry.members[0].collegeEmail}` : ""}`,
+              entry.members.map((m) => m.registerNumber).join("\n"),
+              entry.primary.departmentSnapshot ||
+                entry.primary.student?.department ||
+                departmentName,
+              entry.members
+                .map((m) => `Y${m.academicYear} · S${m.semester}`)
+                .join("\n"),
+              entry.primary.hackathon?.title ?? "Competition",
+              entry.primary.hackathon?.mode ?? "—",
+              entry.statuses.join(", "),
+              formatShortDate(entry.primary.registeredAt),
+            ];
+          }),
         });
       }
     } else if (template === "attendance") {

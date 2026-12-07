@@ -82,7 +82,7 @@ export function ParticipationExportModal({
   const [teamGrouping, setTeamGrouping] = React.useState<TeamGroupingMode>("grouped");
   const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
   const [includeRegistrations, setIncludeRegistrations] = React.useState(true);
-  const [includeTeams, setIncludeTeams] = React.useState(true);
+  const [includeTeams, setIncludeTeams] = React.useState(false);
   const [filename, setFilename] = React.useState(() =>
     buildDefaultFilename(departmentCode, initialHackathonId, hackathonOptions),
   );
@@ -99,7 +99,7 @@ export function ParticipationExportModal({
       setTeamGrouping("grouped");
       setExportFormat("xlsx");
       setIncludeRegistrations(true);
-      setIncludeTeams(true);
+      setIncludeTeams(false);
       setWasManuallyRenamed(false);
       setFilename(
         buildDefaultFilename(departmentCode, initialHackathonId, hackathonOptions),
@@ -321,7 +321,13 @@ export function ParticipationExportModal({
                 />
                 <span>
                   <span className="block font-medium text-primary">
-                    Registrations
+                    {template === "attendance"
+                      ? teamGrouping === "grouped"
+                        ? "Attendance Sheet (By Team)"
+                        : "Attendance Sheet"
+                      : teamGrouping === "grouped"
+                        ? "Registrations (By Team)"
+                        : "Registrations"}
                   </span>
                   <span className="text-secondary-text tabular-nums">
                     {builtExport.registrationEntryCount}{" "}
@@ -341,7 +347,7 @@ export function ParticipationExportModal({
                 />
                 <span>
                   <span className="block font-medium text-primary">
-                    Team Rosters
+                    Team Rosters (Optional)
                   </span>
                   <span className="text-secondary-text tabular-nums">
                     {matchingTeams.length} teams · {builtExport.teamRowCount}{" "}
@@ -371,10 +377,13 @@ export function ParticipationExportModal({
         <div className="rounded-md border border-border bg-muted/45 px-3.5 py-2.5 text-xs text-secondary-text flex flex-wrap items-center justify-between gap-2">
           <span>Ready to export:</span>
           <span className="font-mono font-medium text-primary tabular-nums">
-            {includeRegistrations ? builtExport.registrationEntryCount : 0} registration{" "}
-            {teamGrouping === "grouped" ? "entries" : "rows"} ·{" "}
-            {includeTeams ? builtExport.teamRowCount : 0} team{" "}
-            {teamGrouping === "grouped" ? "entries" : "rows"}
+            {includeRegistrations && includeTeams
+              ? `${builtExport.registrationEntryCount} registration ${teamGrouping === "grouped" ? "entries" : "rows"} · ${builtExport.teamRowCount} team ${teamGrouping === "grouped" ? "entries" : "rows"}`
+              : includeRegistrations
+                ? `${builtExport.registrationEntryCount} ${teamGrouping === "grouped" ? "team entries (Registrations only)" : "registration rows"}`
+                : includeTeams
+                  ? `${builtExport.teamRowCount} team ${teamGrouping === "grouped" ? "entries (Rosters only)" : "rows"}`
+                  : "No sheet selected"}
           </span>
         </div>
 

@@ -188,27 +188,65 @@ function wrapTextToWidth(
 
 function computeColumnWidths(section: ExportTableSection): number[] {
   const colCount = Math.max(section.headers.length, 1);
-  const weights = new Array<number>(colCount).fill(10);
+  const padPerCol = CELL_PAD_X * 2;
+  const availableTextWidth = Math.max(
+    colCount * 14,
+    CONTENT_WIDTH - colCount * padPerCol,
+  );
+  const charPt = BODY_FONT_SIZE * FONT_CHAR_WIDTH_RATIO;
+
+  const desiredChars = new Array<number>(colCount).fill(8);
+  const minChars = new Array<number>(colCount).fill(4);
 
   for (let c = 0; c < colCount; c++) {
-    const headerLen = normalizePdfText(section.headers[c] ?? "").length;
+    const headerText = normalizePdfText(section.headers[c] ?? "");
+    const headerLen = headerText.length;
+    const headerLongestWord = headerText
+      .split(/\s+/)
+      .reduce((acc, word) => Math.max(acc, word.length), 0);
+
     let maxCellLen = headerLen;
-    const sampleLimit = Math.min(section.rows.length, 40);
+    let longestShortToken = headerLongestWord;
+    const sampleLimit = Math.min(section.rows.length, 50);
+
     for (let r = 0; r < sampleLimit; r++) {
       const cellText = normalizePdfText(section.rows[r]?.[c], true);
-      const longestLine = cellText
-        .split("\n")
-        .reduce((acc, line) => Math.max(acc, line.length), 0);
-      if (longestLine > maxCellLen) maxCellLen = longestLine;
+      for (const line of cellText.split("\n")) {
+        if (line.length > maxCellLen) maxCellLen = line.length;
+        for (const token of line.split(/\s+/)) {
+          // Reserve unbreakable floor for short tokens (statuses, modes, reg nos, IDs)
+          // while letting emails/long URLs wrap naturally.
+          if (token.length <= 13 && token.length > longestShortToken) {
+            longestShortToken = token.length;
+          }
+        }
+      }
     }
 
-    // Compact columns like S.No stay tight while longer teammate columns share extra space.
-    const clamped = Math.max(5, Math.min(46, Math.max(headerLen + 2, maxCellLen)));
-    weights[c] = clamped;
+    desiredChars[c] = Math.max(4, Math.min(46, Math.max(headerLen + 1, maxCellLen)));
+    minChars[c] = Math.max(4, Math.min(13, longestShortToken + 1));
   }
 
-  const totalWeight = weights.reduce((acc, w) => acc + w, 0) || 1;
-  return weights.map((w) => (w / totalWeight) * CONTENT_WIDTH);
+  const desiredWidths = desiredChars.map((chars) => chars * charPt);
+  const minWidths = minChars.map((chars) => chars * charPt);
+  const totalMinWidth = minWidths.reduce((acc, w) => acc + w, 0);
+
+  if (totalMinWidth >= availableTextWidth) {
+    const scale = availableTextWidth / (totalMinWidth || 1);
+    return minWidths.map((w) => w * scale + padPerCol);
+  }
+
+  const extraBudget = availableTextWidth - totalMinWidth;
+  const flexNeeds = desiredWidths.map((d, i) => Math.max(0, d - minWidths[i]));
+  const totalFlexNeed = flexNeeds.reduce((acc, f) => acc + f, 0);
+
+  return minWidths.map((minW, i) => {
+    const flexShare =
+      totalFlexNeed > 0
+        ? (flexNeeds[i] / totalFlexNeed) * extraBudget
+        : extraBudget / colCount;
+    return minW + flexShare + padPerCol;
+  });
 }
 
 interface PdfPageBuilder {
