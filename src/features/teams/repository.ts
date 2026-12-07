@@ -200,3 +200,25 @@ export async function disbandTeam(teamId: string): Promise<void> {
     throw new Error(formatTeamError(error, "Unable to disband team."));
   }
 }
+
+/**
+ * Deletes an unwanted department team via RLS (`Admins can delete own department teams`).
+ */
+export async function deleteDepartmentTeamForAdmin(teamId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("teams")
+    .delete()
+    .eq("id", teamId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(formatTeamError(error, "Unable to remove team."));
+  }
+
+  if (!data) {
+    throw new Error(
+      "Unable to remove team. Run the latest HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor or verify team ownership.",
+    );
+  }
+}

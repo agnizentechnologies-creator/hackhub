@@ -2513,7 +2513,10 @@ CREATE POLICY "Admins can view department teams"
   USING (
     EXISTS (
       SELECT 1 FROM public.admin_profiles ap
-      WHERE ap.id = auth.uid() AND ap.is_active = true AND ap.department = teams.department
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = teams.department
     )
   );
 
@@ -2527,6 +2530,19 @@ DROP POLICY IF EXISTS "Team leaders can delete own team" ON public.teams;
 CREATE POLICY "Team leaders can delete own team"
   ON public.teams FOR DELETE TO authenticated
   USING (leader_id = auth.uid());
+
+DROP POLICY IF EXISTS "Admins can delete own department teams" ON public.teams;
+CREATE POLICY "Admins can delete own department teams"
+  ON public.teams FOR DELETE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = teams.department
+    )
+  );
 
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.team_members FROM anon;
@@ -2549,6 +2565,7 @@ CREATE POLICY "Admins can view department team members"
       WHERE t.id = team_members.team_id
         AND ap.id = auth.uid()
         AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
     )
   );
 

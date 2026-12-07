@@ -33,7 +33,10 @@ import {
   useAdminProjectGuideMutations,
   useAdminRegistrationStatusMutation,
 } from "@/features/hackathons/use-admin-hackathons";
-import { useAdminDepartmentTeams } from "@/features/teams/use-admin-teams";
+import {
+  useAdminDeleteTeamMutation,
+  useAdminDepartmentTeams,
+} from "@/features/teams/use-admin-teams";
 import {
   ACADEMIC_YEARS,
   ALL_SEMESTERS,
@@ -75,6 +78,7 @@ export function AdminParticipationPage() {
     error: teamsError,
     refetch: refetchTeams,
   } = useAdminDepartmentTeams(isAdminAuthenticated);
+  const deleteTeamMutation = useAdminDeleteTeamMutation();
 
   const {
     data: projectGuides = [],
@@ -93,6 +97,9 @@ export function AdminParticipationPage() {
   const [guideDesignation, setGuideDesignation] = React.useState("");
   const [guideEmail, setGuideEmail] = React.useState("");
   const [confirmRemoveGuideId, setConfirmRemoveGuideId] = React.useState<string | null>(
+    null,
+  );
+  const [confirmRemoveTeamId, setConfirmRemoveTeamId] = React.useState<string | null>(
     null,
   );
   const [search, setSearch] = React.useState("");
@@ -807,6 +814,7 @@ export function AdminParticipationPage() {
             const acceptedCount = team.members.filter(
               (m) => m.status === "accepted",
             ).length;
+            const isConfirmingRemove = confirmRemoveTeamId === team.id;
             return (
               <Card key={team.id} padding="md" className="space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
@@ -837,12 +845,15 @@ export function AdminParticipationPage() {
                       key={member.id}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background/70 px-3 py-2"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="font-medium text-primary truncate">
                           {member.fullName}
                         </span>
                         <span className="text-secondary-text tabular-nums">
                           {member.registerNumber}
+                        </span>
+                        <span className="font-mono text-[11px] text-secondary-text">
+                          Y{member.academicYear} · S{member.semester}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -859,6 +870,55 @@ export function AdminParticipationPage() {
                     </li>
                   ))}
                 </ul>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                  {isConfirmingRemove ? (
+                    <>
+                      <span className="text-[11px] text-danger mr-auto">
+                        Remove this team and all its invites?
+                      </span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={deleteTeamMutation.isPending}
+                        onClick={() => setConfirmRemoveTeamId(null)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        isLoading={deleteTeamMutation.isPending}
+                        onClick={async () => {
+                          try {
+                            await deleteTeamMutation.mutateAsync({
+                              teamId: team.id,
+                              teamName: team.name,
+                            });
+                            setConfirmRemoveTeamId(null);
+                          } catch {
+                            // Error toast handled by mutation.
+                          }
+                        }}
+                      >
+                        Confirm Remove
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-danger hover:text-danger"
+                      onClick={() => setConfirmRemoveTeamId(team.id)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Remove Team
+                    </Button>
+                  )}
+                </div>
               </Card>
             );
           })}
