@@ -164,6 +164,41 @@ export const REGISTRATION_STATUSES = [
 
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
 
+export interface ProjectGuide {
+  id: string;
+  department: string;
+  fullName: string;
+  designation: string | null;
+  email: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectGuideWriteInput {
+  fullName: string;
+  designation?: string;
+  email?: string;
+}
+
+export interface RegistrationProjectGuideSummary {
+  id: string;
+  fullName: string;
+  designation: string | null;
+}
+
+/**
+ * Formats a Project Guide option label with optional designation.
+ */
+export function formatProjectGuideOptionLabel(guide: {
+  fullName: string;
+  designation?: string | null;
+}): string {
+  return guide.designation
+    ? `${guide.fullName} (${guide.designation})`
+    : guide.fullName;
+}
+
 export interface SavedHackathonRecord {
   id: string;
   studentId: string;
@@ -177,6 +212,8 @@ export interface HackathonRegistrationRecord {
   hackathonId: string;
   registrationStatus: RegistrationStatus;
   teamName: string | null;
+  projectGuideId: string | null;
+  projectGuide: RegistrationProjectGuideSummary | null;
   academicYearSnapshot: number;
   semesterSnapshot: number;
   departmentSnapshot: string;
@@ -199,6 +236,8 @@ export interface AdminRegistrationRecord {
   hackathonId: string;
   registrationStatus: RegistrationStatus;
   teamName: string | null;
+  projectGuideId: string | null;
+  projectGuide: RegistrationProjectGuideSummary | null;
   academicYearSnapshot: number;
   semesterSnapshot: number;
   departmentSnapshot: string;

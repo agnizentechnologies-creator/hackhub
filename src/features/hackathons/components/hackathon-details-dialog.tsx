@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, getButtonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModalShell } from "@/components/ui/modal-shell";
+import { Select } from "@/components/ui/select";
 import { getDepartmentById } from "@/features/departments";
 import { cn, formatShortDate, sanitizeExternalUrl } from "@/lib/utils";
 import type { ColorVariant } from "@/types";
@@ -22,7 +23,13 @@ import {
   type HackathonRegistrationState,
   type StudentEligibilityContext,
 } from "../repository";
-import type { Hackathon, HackathonRegistrationRecord, RegistrationStatus } from "../types";
+import {
+  formatProjectGuideOptionLabel,
+  type Hackathon,
+  type HackathonRegistrationRecord,
+  type ProjectGuide,
+  type RegistrationStatus,
+} from "../types";
 
 const DISCOVERY_BADGE_VARIANT: Record<HackathonRegistrationState, ColorVariant> = {
   open: "success",
@@ -48,8 +55,18 @@ export interface HackathonDetailsDialogProps {
   isBookmarkPending?: boolean;
   onToggleSave?: (hackathon: Hackathon) => void;
   registration?: HackathonRegistrationRecord | null;
+  projectGuides?: readonly ProjectGuide[];
   isRegistrationPending?: boolean;
-  onRegisterInternal?: (input: { hackathonId: string; teamName?: string }) => Promise<unknown>;
+  isUpdatingProjectGuide?: boolean;
+  onRegisterInternal?: (input: {
+    hackathonId: string;
+    teamName?: string;
+    projectGuideId?: string | null;
+  }) => Promise<unknown>;
+  onUpdateProjectGuide?: (input: {
+    registrationId: string;
+    projectGuideId: string | null;
+  }) => Promise<unknown>;
   onCancelRegistration?: (registrationId: string) => Promise<unknown>;
   onClose: () => void;
 }
@@ -76,12 +93,19 @@ export function HackathonDetailsDialog({
   isBookmarkPending = false,
   onToggleSave,
   registration = null,
+  projectGuides = [],
   isRegistrationPending = false,
+  isUpdatingProjectGuide = false,
   onRegisterInternal,
+  onUpdateProjectGuide,
   onCancelRegistration,
   onClose,
 }: HackathonDetailsDialogProps) {
   const [teamName, setTeamName] = React.useState("");
+  const [selectedGuideId, setSelectedGuideId] = React.useState("");
+  const [guideValidationError, setGuideValidationError] = React.useState<string | null>(
+    null,
+  );
   const [confirmCancel, setConfirmCancel] = React.useState(false);
   const [trackedHackathonId, setTrackedHackathonId] = React.useState<string | null>(
     hackathon?.id ?? null,
@@ -91,13 +115,26 @@ export function HackathonDetailsDialog({
   if (currentHackathonId !== trackedHackathonId) {
     setTrackedHackathonId(currentHackathonId);
     setTeamName("");
+    setSelectedGuideId("");
+    setGuideValidationError(null);
     setConfirmCancel(false);
   }
+
+  const guideOptions = React.useMemo(
+    () =>
+      projectGuides.map((guide) => ({
+        value: guide.id,
+        label: formatProjectGuideOptionLabel(guide),
+      })),
+    [projectGuides],
+  );
 
   if (!hackathon) return null;
 
   const handleClose = () => {
     setTeamName("");
+    setSelectedGuideId("");
+    setGuideValidationError(null);
     setConfirmCancel(false);
     onClose();
   };
@@ -385,6 +422,14 @@ export function HackathonDetailsDialog({
                       Team: <span className="font-medium text-primary">{registration.teamName}</span>
                     </p>
                   )}
+                  <p className="text-xs text-secondary-text">
+                    Project Guide:{" "}
+                    <span className="font-medium text-primary">
+                      {registration.projectGuide
+                        ? formatProjectGuideOptionLabel(registration.projectGuide)
+                        : "Not selected yet"}
+                    </span>
+                  </p>
                   {registration.registrationStatus === "waitlisted" && (
                     <p className="text-xs text-secondary-text">
                       You are currently on the waitlist for this competition.
@@ -409,6 +454,41 @@ export function HackathonDetailsDialog({
                     </Button>
                   )}
               </div>
+
+              {registration.registrationStatus !== "cancelled" &&
+                onUpdateProjectGuide && (
+                  <div className="rounded-xl border border-border bg-background/60 p-4 space-y-2">
+                    <Select
+                      label="Project Guide"
+                      value={registration.projectGuideId ?? ""}
+                      disabled={projectGuides.length === 0 || isUpdatingProjectGuide}
+                      options={
+                        projectGuides.length > 0
+                          ? [
+                              { value: "", label: "Select a project guide..." },
+                              ...guideOptions,
+                            ]
+                          : [{ value: "", label: "No project guides added by admin yet" }]
+                      }
+                      helperText={
+                        projectGuides.length > 0
+                          ? "You can select or update your project guide anytime, even after registration."
+                          : "Ask your department admin to add project guides in the Admin Panel."
+                      }
+                      onChange={async (e) => {
+                        const nextGuideId = e.target.value || null;
+                        try {
+                          await onUpdateProjectGuide({
+                            registrationId: registration.id,
+                            projectGuideId: nextGuideId,
+                          });
+                        } catch {
+                          // Error toast is handled by mutation.
+                        }
+                      }}
+                    />
+                  </div>
+                )}
 
               {registration.registrationStatus === "cancelled" && (
                 <p className="text-xs text-danger">
@@ -451,36 +531,69 @@ export function HackathonDetailsDialog({
             </div>
           ) : !isAdminPreview && onRegisterInternal ? (
             discovery.isRegistrationOpen ? (
-              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-                {hackathon.teamParticipation === "Team" && (
-                  <div className="flex-1 min-w-0">
-                    <Input
-                      label="Team name (optional)"
-                      placeholder="e.g. BioPulse Innovators"
-                      value={teamName}
-                      onChange={(e) => setTeamName(e.target.value)}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  {hackathon.teamParticipation === "Team" && (
+                    <div className="min-w-0">
+                      <Input
+                        label="Team name (optional)"
+                        placeholder="e.g. BioPulse Innovators"
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                      />
+                    </div>
+                  )}
+                  <div className={hackathon.teamParticipation === "Team" ? "min-w-0" : "sm:col-span-2"}>
+                    <Select
+                      label={
+                        projectGuides.length > 0
+                          ? "Project Guide *"
+                          : "Project Guide (Optional)"
+                      }
+                      value={selectedGuideId}
+                      disabled={projectGuides.length === 0 || isRegistrationPending}
+                      options={
+                        projectGuides.length > 0
+                          ? [
+                              { value: "", label: "Select a project guide..." },
+                              ...guideOptions,
+                            ]
+                          : [{ value: "", label: "No project guides added yet" }]
+                      }
+                      error={guideValidationError ?? undefined}
+                      onChange={(e) => {
+                        setSelectedGuideId(e.target.value);
+                        if (guideValidationError) setGuideValidationError(null);
+                      }}
                     />
                   </div>
-                )}
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  className="w-full sm:w-auto shrink-0"
-                  isLoading={isRegistrationPending}
-                  onClick={async () => {
-                    try {
-                      await onRegisterInternal({
-                        hackathonId: hackathon.id,
-                        teamName: teamName.trim() || undefined,
-                      });
-                    } catch {
-                      // Error toast is handled by mutation.
-                    }
-                  }}
-                >
-                  Register on HackHub
-                </Button>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    className="w-full sm:w-auto shrink-0"
+                    isLoading={isRegistrationPending}
+                    onClick={async () => {
+                      if (projectGuides.length > 0 && !selectedGuideId) {
+                        setGuideValidationError("Please select a project guide before registering.");
+                        return;
+                      }
+                      try {
+                        await onRegisterInternal({
+                          hackathonId: hackathon.id,
+                          teamName: teamName.trim() || undefined,
+                          projectGuideId: selectedGuideId || null,
+                        });
+                      } catch {
+                        // Error toast is handled by mutation.
+                      }
+                    }}
+                  >
+                    Register on HackHub
+                  </Button>
+                </div>
               </div>
             ) : !discovery.isEligible && studentEligibility ? (
               <p className="text-xs text-danger leading-relaxed rounded-lg border border-danger/20 bg-danger/5 px-3.5 py-2.5">

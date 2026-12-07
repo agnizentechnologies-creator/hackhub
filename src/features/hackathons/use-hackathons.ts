@@ -4,12 +4,14 @@ import { useToast } from "@/components/shared/toast";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
 import {
   cancelStudentRegistration,
+  listDepartmentProjectGuidesForStudent,
   listEligibleHackathonsForStudent,
   listStudentRegistrations,
   listStudentSavedHackathons,
   registerStudentForHackathon,
   removeStudentSavedHackathon,
   saveStudentHackathon,
+  updateStudentRegistrationProjectGuide,
 } from "./repository";
 import {
   COMPETITION_CATEGORIES,
@@ -22,6 +24,7 @@ import {
 export const HACKATHONS_QUERY_KEY = ["hackathons"] as const;
 export const SAVED_HACKATHONS_QUERY_KEY = ["saved-hackathons"] as const;
 export const STUDENT_REGISTRATIONS_QUERY_KEY = ["student-registrations"] as const;
+export const STUDENT_PROJECT_GUIDES_QUERY_KEY = ["student-project-guides"] as const;
 
 /**
  * Student-facing hook returning ONLY Published competitions matching the
@@ -181,6 +184,20 @@ export function useStudentRegistrations() {
   };
 }
 
+export function useStudentProjectGuides() {
+  const { isAuthenticated, isProfileComplete, profile } = useStudentAuth();
+  const enabled = isAuthenticated && isProfileComplete && Boolean(profile?.id);
+
+  return useQuery({
+    queryKey: [
+      ...STUDENT_PROJECT_GUIDES_QUERY_KEY,
+      profile?.departmentId ?? null,
+    ],
+    queryFn: () => listDepartmentProjectGuidesForStudent(profile),
+    enabled,
+  });
+}
+
 export function useStudentRegistrationMutations() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -226,9 +243,33 @@ export function useStudentRegistrationMutations() {
     },
   });
 
+  const updateProjectGuideMutation = useMutation({
+    mutationFn: updateStudentRegistrationProjectGuide,
+    onSuccess: async (updated) => {
+      await invalidate();
+      toast({
+        variant: "success",
+        title: updated.projectGuide
+          ? "Project guide selected"
+          : "Project guide cleared",
+        description: updated.projectGuide
+          ? `${updated.projectGuide.fullName}${updated.hackathon?.title ? ` · ${updated.hackathon.title}` : ""}`
+          : updated.hackathon?.title ?? undefined,
+      });
+    },
+    onError: (err) => {
+      toast({
+        variant: "danger",
+        title: "Failed to update project guide",
+        description: err instanceof Error ? err.message : "Please try again.",
+      });
+    },
+  });
+
   return {
     registerMutation,
     cancelMutation,
+    updateProjectGuideMutation,
   };
 }
 

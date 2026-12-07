@@ -76,6 +76,7 @@ function buildGroupedRegistrationEntries(
   primary: AdminRegistrationRecord;
   isTeam: boolean;
   teamLabel: string;
+  projectGuideLabel: string;
   members: ConsolidatedMemberLine[];
   statuses: string[];
 }> {
@@ -121,6 +122,7 @@ function buildGroupedRegistrationEntries(
     primary: AdminRegistrationRecord;
     isTeam: boolean;
     teamLabel: string;
+    projectGuideLabel: string;
     members: ConsolidatedMemberLine[];
     statuses: string[];
   }> = [];
@@ -180,6 +182,13 @@ function buildGroupedRegistrationEntries(
     const statuses = Array.from(
       new Set(group.regs.map((r) => r.registrationStatus)),
     );
+    const guideNames = Array.from(
+      new Set(
+        group.regs
+          .map((r) => r.projectGuide?.fullName?.trim())
+          .filter((name): name is string => Boolean(name)),
+      ),
+    );
 
     entries.push({
       primary,
@@ -187,6 +196,7 @@ function buildGroupedRegistrationEntries(
       teamLabel: isTeam
         ? `${group.teamDisplayName} (${members.length})`
         : "Solo",
+      projectGuideLabel: guideNames.length > 0 ? guideNames.join("\n") : "—",
       members,
       statuses,
     });
@@ -242,6 +252,7 @@ export function buildParticipationExportSections(
             "Register No(s).",
             "Year / Sem",
             "Competition",
+            "Project Guide",
             "Status",
             "Attendance",
             "Remarks / Signature",
@@ -259,6 +270,7 @@ export function buildParticipationExportSections(
               .map((m) => `Y${m.academicYear} · S${m.semester}`)
               .join("\n"),
             entry.primary.hackathon?.title ?? "Competition",
+            entry.projectGuideLabel,
             entry.statuses.join(", "),
             "",
             "",
@@ -276,6 +288,7 @@ export function buildParticipationExportSections(
             "Department",
             "Year / Sem",
             "Competition",
+            "Project Guide",
             "Mode",
             "Status",
             "Registered Date",
@@ -308,6 +321,7 @@ export function buildParticipationExportSections(
                 .map((m) => `Y${m.academicYear} · S${m.semester}`)
                 .join("\n"),
               entry.primary.hackathon?.title ?? "Competition",
+              entry.projectGuideLabel,
               entry.primary.hackathon?.mode ?? "—",
               entry.statuses.join(", "),
               formatShortDate(entry.primary.registeredAt),
@@ -326,6 +340,7 @@ export function buildParticipationExportSections(
           "Year / Sem",
           "Competition",
           "Team",
+          "Project Guide",
           "Status",
           "Attendance",
           "Remarks / Signature",
@@ -338,6 +353,7 @@ export function buildParticipationExportSections(
           `Y${reg.academicYearSnapshot} · S${reg.semesterSnapshot}`,
           reg.hackathon?.title ?? "Competition",
           reg.teamName ?? "Solo",
+          reg.projectGuide?.fullName ?? "—",
           reg.registrationStatus,
           "",
           "",
@@ -358,6 +374,7 @@ export function buildParticipationExportSections(
           "Competition",
           "Mode",
           "Team",
+          "Project Guide",
           "Registration Status",
           "Registered Date",
           "Last Updated",
@@ -374,6 +391,7 @@ export function buildParticipationExportSections(
           reg.hackathon?.title ?? "Competition",
           reg.hackathon?.mode ?? "—",
           reg.teamName ?? "Solo",
+          reg.projectGuide?.fullName ?? "—",
           reg.registrationStatus,
           formatShortDate(reg.registeredAt),
           formatShortDate(reg.updatedAt),

@@ -3,9 +3,12 @@ import { useToast } from "@/components/shared/toast";
 import { useAdminAuth } from "@/features/auth/admin-auth-context";
 import {
   createDepartmentHackathon,
+  createDepartmentProjectGuide,
   deleteDepartmentDraftHackathon,
+  deleteDepartmentProjectGuide,
   getDepartmentHackathonByIdForAdmin,
   listDepartmentHackathonsForAdmin,
+  listDepartmentProjectGuidesForAdmin,
   listDepartmentRegistrationsForAdmin,
   listDepartmentStudentsForAdmin,
   transitionDepartmentHackathonStatus,
@@ -16,6 +19,7 @@ import {
 import type {
   HackathonStatus,
   HackathonWriteInput,
+  ProjectGuideWriteInput,
   RegistrationStatus,
 } from "./types";
 
@@ -91,6 +95,88 @@ export function useAdminDepartmentRegistrations() {
     },
     enabled: Boolean(actor),
   });
+}
+
+export function useAdminDepartmentProjectGuides() {
+  const actor = useAdminActor();
+
+  return useQuery({
+    queryKey: ["project-guides", "admin-department", actor?.departmentId ?? null],
+    queryFn: () => {
+      if (!actor) return Promise.resolve([]);
+      return listDepartmentProjectGuidesForAdmin(actor);
+    },
+    enabled: Boolean(actor),
+  });
+}
+
+export function useAdminProjectGuideMutations() {
+  const actor = useAdminActor();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const invalidate = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["project-guides", "admin-department"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["registrations", "admin-department"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["student-project-guides"],
+      }),
+    ]);
+  };
+
+  const createGuideMutation = useMutation({
+    mutationFn: (input: ProjectGuideWriteInput) => {
+      if (!actor) throw new Error("Admin session required.");
+      return createDepartmentProjectGuide(actor, input);
+    },
+    onSuccess: async (created) => {
+      await invalidate();
+      toast({
+        variant: "success",
+        title: "Project guide added",
+        description: created.fullName,
+      });
+    },
+    onError: (err) => {
+      toast({
+        variant: "danger",
+        title: "Failed to add project guide",
+        description: err instanceof Error ? err.message : "Please try again.",
+      });
+    },
+  });
+
+  const deleteGuideMutation = useMutation({
+    mutationFn: ({ id }: { id: string; fullName: string }) => {
+      if (!actor) throw new Error("Admin session required.");
+      return deleteDepartmentProjectGuide(actor, id);
+    },
+    onSuccess: async (_data, variables) => {
+      await invalidate();
+      toast({
+        variant: "success",
+        title: "Project guide removed",
+        description: variables.fullName,
+      });
+    },
+    onError: (err) => {
+      toast({
+        variant: "danger",
+        title: "Failed to remove project guide",
+        description: err instanceof Error ? err.message : "Please try again.",
+      });
+    },
+  });
+
+  return {
+    createGuideMutation,
+    deleteGuideMutation,
+  };
 }
 
 export function useAdminRegistrationStatusMutation() {

@@ -21,6 +21,9 @@ import type {
   HackathonRegistrationRecord,
   HackathonStatus,
   HackathonWriteInput,
+  ProjectGuide,
+  ProjectGuideWriteInput,
+  RegistrationProjectGuideSummary,
   RegistrationStatus,
   SavedHackathonRecord,
   TeamParticipation,
@@ -820,18 +823,93 @@ interface RegistrationJoinedHackathonRow {
   status: DbHackathonStatus;
 }
 
+interface RegistrationJoinedProjectGuideRow {
+  id: string;
+  full_name: string;
+  designation: string | null;
+}
+
 interface RegistrationRow {
   id: string;
   student_id: string;
   hackathon_id: string;
   registration_status: RegistrationStatus;
   team_name: string | null;
+  project_guide_id?: string | null;
+  project_guides?: RegistrationJoinedProjectGuideRow | RegistrationJoinedProjectGuideRow[] | null;
   academic_year_snapshot: number;
   semester_snapshot: number;
   department_snapshot: string;
   registered_at: string;
   updated_at: string;
   hackathons: RegistrationJoinedHackathonRow | RegistrationJoinedHackathonRow[] | null;
+}
+
+interface ProjectGuideRow {
+  id: string;
+  department: string;
+  full_name: string;
+  designation: string | null;
+  email: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function isMissingProjectGuideSchemaError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = "code" in error && typeof error.code === "string" ? error.code : "";
+  const message =
+    "message" in error && typeof error.message === "string"
+      ? error.message.toLowerCase()
+      : "";
+  const details =
+    "details" in error && typeof error.details === "string"
+      ? error.details.toLowerCase()
+      : "";
+  const combined = `${message} ${details}`;
+
+  if (
+    (code === "42P01" ||
+      code === "42703" ||
+      code === "PGRST200" ||
+      code === "PGRST202" ||
+      code === "PGRST204" ||
+      code === "PGRST205") &&
+    combined.includes("project_guide")
+  ) {
+    return true;
+  }
+  return (
+    combined.includes("project_guides") ||
+    combined.includes("project_guide_id") ||
+    combined.includes("set_registration_project_guide")
+  );
+}
+
+function mapProjectGuideRow(row: ProjectGuideRow): ProjectGuide {
+  return {
+    id: row.id,
+    department: row.department,
+    fullName: row.full_name,
+    designation: row.designation ?? null,
+    email: row.email ?? null,
+    createdBy: row.created_by ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapJoinedProjectGuide(
+  joined: RegistrationJoinedProjectGuideRow | RegistrationJoinedProjectGuideRow[] | null | undefined,
+): RegistrationProjectGuideSummary | null {
+  const row = Array.isArray(joined) ? joined[0] ?? null : joined ?? null;
+  if (!row) return null;
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    designation: row.designation ?? null,
+  };
 }
 
 async function requireAuthenticatedStudentId(): Promise<string> {
@@ -882,6 +960,7 @@ function mapRegistrationRow(row: RegistrationRow): HackathonRegistrationRecord {
   const joined = Array.isArray(row.hackathons)
     ? row.hackathons[0] ?? null
     : row.hackathons ?? null;
+  const guide = mapJoinedProjectGuide(row.project_guides);
   const mode: CompetitionMode =
     joined?.mode === "Online" || joined?.mode === "Offline" || joined?.mode === "Hybrid"
       ? joined.mode
@@ -893,6 +972,8 @@ function mapRegistrationRow(row: RegistrationRow): HackathonRegistrationRecord {
     hackathonId: row.hackathon_id,
     registrationStatus: row.registration_status,
     teamName: row.team_name,
+    projectGuideId: row.project_guide_id ?? guide?.id ?? null,
+    projectGuide: guide,
     academicYearSnapshot: Number(row.academic_year_snapshot),
     semesterSnapshot: Number(row.semester_snapshot),
     departmentSnapshot: row.department_snapshot,
@@ -983,8 +1064,41 @@ export async function removeStudentSavedHackathon(
   }
 }
 
-const REGISTRATION_SELECT_COLUMNS =
+const LEGACY_REGISTRATION_SELECT_COLUMNS =
   "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, hackathons (id, title, registration_deadline, event_start_date, event_end_date, mode, status)";
+
+const REGISTRATION_SELECT_COLUMNS =
+  "id, student_id, hackathon_id, registration_status, team_name, project_guide_id, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, project_guides (id, full_name, designation), hackathons (id, title, registration_deadline, event_start_date, event_end_date, mode, status)";
+
+const PROJECT_GUIDE_SELECT_COLUMNS =
+  "id, department, full_name, designation, email, created_by, created_at, updated_at";
+
+/**
+ * Lists Project Guides managed by admins for the authenticated student's department.
+ */
+export async function listDepartmentProjectGuidesForStudent(
+  student: StudentProfile | null,
+): Promise<ProjectGuide[]> {
+  if (!student) return [];
+
+  const { data, error } = await supabase
+    .from("project_guides")
+    .select(PROJECT_GUIDE_SELECT_COLUMNS)
+    .eq("department", student.department)
+    .order("full_name", { ascending: true });
+
+  if (error) {
+    if (isMissingProjectGuideSchemaError(error)) {
+      return [];
+    }
+    logDevSupabaseError("listDepartmentProjectGuidesForStudent", error);
+    throw new Error(
+      formatStudentActionError(error, "Unable to load project guides."),
+    );
+  }
+
+  return ((data ?? []) as ProjectGuideRow[]).map(mapProjectGuideRow);
+}
 
 /**
  * Lists the authenticated student's internal hackathon registrations from `public.registrations`.
@@ -997,6 +1111,21 @@ export async function listStudentRegistrations(): Promise<HackathonRegistrationR
     .select(REGISTRATION_SELECT_COLUMNS)
     .eq("student_id", studentId)
     .order("registered_at", { ascending: false });
+
+  if (error && isMissingProjectGuideSchemaError(error)) {
+    const legacy = await supabase
+      .from("registrations")
+      .select(LEGACY_REGISTRATION_SELECT_COLUMNS)
+      .eq("student_id", studentId)
+      .order("registered_at", { ascending: false });
+    if (legacy.error) {
+      logDevSupabaseError("listStudentRegistrationsLegacy", legacy.error);
+      throw new Error(
+        formatStudentActionError(legacy.error, "Unable to load your registrations."),
+      );
+    }
+    return ((legacy.data ?? []) as unknown as RegistrationRow[]).map(mapRegistrationRow);
+  }
 
   if (error) {
     logDevSupabaseError("listStudentRegistrations", error);
@@ -1015,23 +1144,102 @@ export async function listStudentRegistrations(): Promise<HackathonRegistrationR
 export async function registerStudentForHackathon(input: {
   hackathonId: string;
   teamName?: string;
+  projectGuideId?: string | null;
 }): Promise<HackathonRegistrationRecord> {
   const studentId = await requireAuthenticatedStudentId();
+  const cleanGuideId = input.projectGuideId?.trim() || null;
+
+  const insertPayload: Record<string, unknown> = {
+    student_id: studentId,
+    hackathon_id: input.hackathonId,
+    team_name: input.teamName?.trim() || null,
+  };
+  if (cleanGuideId) {
+    insertPayload.project_guide_id = cleanGuideId;
+  }
 
   const { data, error } = await supabase
     .from("registrations")
-    .insert({
-      student_id: studentId,
-      hackathon_id: input.hackathonId,
-      team_name: input.teamName?.trim() || null,
-    })
+    .insert(insertPayload)
     .select(REGISTRATION_SELECT_COLUMNS)
     .single();
 
+  if (error && !cleanGuideId && isMissingProjectGuideSchemaError(error)) {
+    const legacy = await supabase
+      .from("registrations")
+      .insert({
+        student_id: studentId,
+        hackathon_id: input.hackathonId,
+        team_name: input.teamName?.trim() || null,
+      })
+      .select(LEGACY_REGISTRATION_SELECT_COLUMNS)
+      .single();
+    if (legacy.error) {
+      logDevSupabaseError("registerStudentForHackathonLegacy", legacy.error);
+      throw new Error(
+        formatStudentActionError(legacy.error, "Unable to complete registration."),
+      );
+    }
+    return mapRegistrationRow(legacy.data as unknown as RegistrationRow);
+  }
+
   if (error) {
     logDevSupabaseError("registerStudentForHackathon", error);
+    if (isMissingProjectGuideSchemaError(error)) {
+      throw new Error(
+        "Project Guide database update is pending. Ask your admin to run HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor.",
+      );
+    }
     throw new Error(
       formatStudentActionError(error, "Unable to complete registration."),
+    );
+  }
+
+  return mapRegistrationRow(data as unknown as RegistrationRow);
+}
+
+/**
+ * Selects or updates the Project Guide on an existing non-cancelled registration
+ * (works even after initial registration and syncs across teammates in the same team).
+ */
+export async function updateStudentRegistrationProjectGuide(input: {
+  registrationId: string;
+  projectGuideId: string | null;
+}): Promise<HackathonRegistrationRecord> {
+  const studentId = await requireAuthenticatedStudentId();
+  const cleanGuideId = input.projectGuideId?.trim() || null;
+
+  const { error: rpcError } = await supabase.rpc(
+    "set_registration_project_guide",
+    {
+      p_registration_id: input.registrationId,
+      p_project_guide_id: cleanGuideId,
+    },
+  );
+
+  if (rpcError) {
+    if (isMissingProjectGuideSchemaError(rpcError)) {
+      throw new Error(
+        "Project Guide database migration is required. Ask your admin to run supabase/manual/HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor.",
+      );
+    }
+    logDevSupabaseError("updateStudentRegistrationProjectGuide", rpcError);
+    throw new Error(
+      formatStudentActionError(rpcError, "Unable to update project guide."),
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("registrations")
+    .select(REGISTRATION_SELECT_COLUMNS)
+    .eq("id", input.registrationId)
+    .eq("student_id", studentId)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("fetchUpdatedRegistrationProjectGuide", error);
+    throw new Error(
+      formatStudentActionError(error, "Project guide updated, but could not reload details."),
     );
   }
 
@@ -1053,6 +1261,23 @@ export async function cancelStudentRegistration(
     .eq("student_id", studentId)
     .select(REGISTRATION_SELECT_COLUMNS)
     .single();
+
+  if (error && isMissingProjectGuideSchemaError(error)) {
+    const legacy = await supabase
+      .from("registrations")
+      .update({ registration_status: "cancelled" })
+      .eq("id", registrationId)
+      .eq("student_id", studentId)
+      .select(LEGACY_REGISTRATION_SELECT_COLUMNS)
+      .single();
+    if (legacy.error) {
+      logDevSupabaseError("cancelStudentRegistrationLegacy", legacy.error);
+      throw new Error(
+        formatStudentActionError(legacy.error, "Unable to cancel registration."),
+      );
+    }
+    return mapRegistrationRow(legacy.data as unknown as RegistrationRow);
+  }
 
   if (error) {
     logDevSupabaseError("cancelStudentRegistration", error);
@@ -1083,6 +1308,8 @@ interface AdminRegistrationRow {
   hackathon_id: string;
   registration_status: RegistrationStatus;
   team_name: string | null;
+  project_guide_id?: string | null;
+  project_guides?: RegistrationJoinedProjectGuideRow | RegistrationJoinedProjectGuideRow[] | null;
   academic_year_snapshot: number;
   semester_snapshot: number;
   department_snapshot: string;
@@ -1092,8 +1319,11 @@ interface AdminRegistrationRow {
   hackathons: AdminRegistrationJoinedHackathonRow | AdminRegistrationJoinedHackathonRow[] | null;
 }
 
-const ADMIN_REGISTRATION_SELECT_COLUMNS =
+const LEGACY_ADMIN_REGISTRATION_SELECT_COLUMNS =
   "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
+
+const ADMIN_REGISTRATION_SELECT_COLUMNS =
+  "id, student_id, hackathon_id, registration_status, team_name, project_guide_id, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, project_guides (id, full_name, designation), profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
 
 function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRecord {
   const joinedHackathon = Array.isArray(row.hackathons)
@@ -1102,6 +1332,7 @@ function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRe
   const joinedStudent = Array.isArray(row.profiles)
     ? row.profiles[0] ?? null
     : row.profiles ?? null;
+  const guide = mapJoinedProjectGuide(row.project_guides);
   const mode: CompetitionMode =
     joinedHackathon?.mode === "Online" ||
     joinedHackathon?.mode === "Offline" ||
@@ -1115,6 +1346,8 @@ function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRe
     hackathonId: row.hackathon_id,
     registrationStatus: row.registration_status,
     teamName: row.team_name,
+    projectGuideId: row.project_guide_id ?? guide?.id ?? null,
+    projectGuide: guide,
     academicYearSnapshot: Number(row.academic_year_snapshot),
     semesterSnapshot: Number(row.semester_snapshot),
     departmentSnapshot: row.department_snapshot,
@@ -1160,6 +1393,21 @@ export async function listDepartmentRegistrationsForAdmin(
     .eq("hackathons.department", departmentName)
     .order("registered_at", { ascending: false });
 
+  if (error && isMissingProjectGuideSchemaError(error)) {
+    const legacy = await supabase
+      .from("registrations")
+      .select(LEGACY_ADMIN_REGISTRATION_SELECT_COLUMNS)
+      .eq("hackathons.department", departmentName)
+      .order("registered_at", { ascending: false });
+    if (legacy.error) {
+      logDevSupabaseError("listDepartmentRegistrationsForAdminLegacy", legacy.error);
+      throw new Error(
+        formatHackathonDbError(legacy.error, "Unable to load department registrations."),
+      );
+    }
+    return ((legacy.data ?? []) as unknown as AdminRegistrationRow[]).map(mapAdminRegistrationRow);
+  }
+
   if (error) {
     logDevSupabaseError("listDepartmentRegistrationsForAdmin", error);
     throw new Error(
@@ -1187,6 +1435,22 @@ export async function updateDepartmentRegistrationStatus(
     .select(ADMIN_REGISTRATION_SELECT_COLUMNS)
     .single();
 
+  if (error && isMissingProjectGuideSchemaError(error)) {
+    const legacy = await supabase
+      .from("registrations")
+      .update({ registration_status: nextStatus })
+      .eq("id", registrationId)
+      .select(LEGACY_ADMIN_REGISTRATION_SELECT_COLUMNS)
+      .single();
+    if (legacy.error) {
+      logDevSupabaseError("updateDepartmentRegistrationStatusLegacy", legacy.error);
+      throw new Error(
+        formatStudentActionError(legacy.error, "Unable to update registration status."),
+      );
+    }
+    return mapAdminRegistrationRow(legacy.data as unknown as AdminRegistrationRow);
+  }
+
   if (error) {
     logDevSupabaseError("updateDepartmentRegistrationStatus", error);
     throw new Error(
@@ -1195,4 +1459,110 @@ export async function updateDepartmentRegistrationStatus(
   }
 
   return mapAdminRegistrationRow(data as unknown as AdminRegistrationRow);
+}
+
+/**
+ * Lists Project Guides belonging strictly to the authenticated admin's department.
+ */
+export async function listDepartmentProjectGuidesForAdmin(
+  actor: AdminAccessContext,
+): Promise<ProjectGuide[]> {
+  const departmentName = assertAdminScope(actor);
+
+  const { data, error } = await supabase
+    .from("project_guides")
+    .select(PROJECT_GUIDE_SELECT_COLUMNS)
+    .eq("department", departmentName)
+    .order("full_name", { ascending: true });
+
+  if (error) {
+    if (isMissingProjectGuideSchemaError(error)) {
+      return [];
+    }
+    logDevSupabaseError("listDepartmentProjectGuidesForAdmin", error);
+    throw new Error(
+      formatHackathonDbError(error, "Unable to load project guides."),
+    );
+  }
+
+  return ((data ?? []) as ProjectGuideRow[]).map(mapProjectGuideRow);
+}
+
+/**
+ * Creates a Project Guide in the authenticated admin's department.
+ */
+export async function createDepartmentProjectGuide(
+  actor: AdminAccessContext,
+  input: ProjectGuideWriteInput,
+): Promise<ProjectGuide> {
+  const departmentName = assertAdminScope(actor);
+  const fullName = input.fullName.trim();
+  const designation = input.designation?.trim() || null;
+  const email = input.email?.trim().toLowerCase() || null;
+
+  if (fullName.length < 2) {
+    throw new Error("Project guide name must be at least 2 characters.");
+  }
+
+  const { data, error } = await supabase
+    .from("project_guides")
+    .insert({
+      department: departmentName,
+      full_name: fullName,
+      designation,
+      email,
+      created_by: actor.userId,
+    })
+    .select(PROJECT_GUIDE_SELECT_COLUMNS)
+    .single();
+
+  if (error) {
+    logDevSupabaseError("createDepartmentProjectGuide", error);
+    if (isMissingProjectGuideSchemaError(error)) {
+      throw new Error(
+        "Project Guides table is not created yet. Run supabase/manual/HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor first.",
+      );
+    }
+    const msg =
+      "message" in error && typeof error.message === "string"
+        ? error.message.toLowerCase()
+        : "";
+    if (msg.includes("duplicate key") || msg.includes("idx_project_guides_dept_name_ci")) {
+      throw new Error("A project guide with this name already exists in your department.");
+    }
+    throw new Error(
+      formatHackathonDbError(error, "Unable to add project guide."),
+    );
+  }
+
+  return mapProjectGuideRow(data as ProjectGuideRow);
+}
+
+/**
+ * Deletes a Project Guide from the authenticated admin's department.
+ * Linked registrations automatically clear `project_guide_id` (`ON DELETE SET NULL`).
+ */
+export async function deleteDepartmentProjectGuide(
+  actor: AdminAccessContext,
+  guideId: string,
+): Promise<void> {
+  const departmentName = assertAdminScope(actor);
+
+  const { error } = await supabase
+    .from("project_guides")
+    .delete()
+    .eq("id", guideId)
+    .eq("department", departmentName);
+
+  if (error) {
+    logDevSupabaseError("deleteDepartmentProjectGuide", error);
+    if (isMissingProjectGuideSchemaError(error)) {
+      throw new Error(
+        "Project Guides table is not created yet. Run supabase/manual/HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor first.",
+      );
+    }
+    throw new Error(
+      formatHackathonDbError(error, "Unable to remove project guide."),
+    );
+  }
 }

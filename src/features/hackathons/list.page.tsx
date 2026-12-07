@@ -21,6 +21,7 @@ import {
   filterAndSortHackathons,
   getAvailableCategories,
   getAvailableOrganizers,
+  useStudentProjectGuides,
   useStudentPublishedHackathons,
   useStudentRegistrationMutations,
   useStudentRegistrations,
@@ -62,7 +63,9 @@ export function HackathonsList() {
   const { savedIds } = useStudentSavedHackathons();
   const { toggleSave, isPendingFor } = useToggleSavedHackathonMutation();
   const { registrationsByHackathonId } = useStudentRegistrations();
-  const { registerMutation, cancelMutation } = useStudentRegistrationMutations();
+  const { data: projectGuides = [] } = useStudentProjectGuides();
+  const { registerMutation, cancelMutation, updateProjectGuideMutation } =
+    useStudentRegistrationMutations();
 
   const [localFilters, setLocalFilters] = React.useState<
     Omit<HackathonFilters, "search" | "category">
@@ -691,10 +694,17 @@ export function HackathonsList() {
             ? registrationsByHackathonId.get(selectedHackathon.id) ?? null
             : null
         }
+        projectGuides={projectGuides}
         isRegistrationPending={registerMutation.isPending || cancelMutation.isPending}
+        isUpdatingProjectGuide={updateProjectGuideMutation.isPending}
         onRegisterInternal={
           studentSignedInWithProfile
             ? (input) => registerMutation.mutateAsync(input)
+            : undefined
+        }
+        onUpdateProjectGuide={
+          studentSignedInWithProfile
+            ? (input) => updateProjectGuideMutation.mutateAsync(input)
             : undefined
         }
         onCancelRegistration={

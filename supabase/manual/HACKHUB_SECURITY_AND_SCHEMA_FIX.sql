@@ -6,7 +6,7 @@
 -- Safe & Idempotent:
 --   - Works on both a brand-new database and an existing database.
 --   - Preserves all existing tables, rows, and user accounts.
---   - Enables Row Level Security (RLS) on all 10 tables and revokes all `anon`
+--   - Enables Row Level Security (RLS) on all 11 tables and revokes all `anon`
 --     and `PUBLIC` table/function privileges.
 -- ============================================================================
 
@@ -156,6 +156,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_profiles_email_ci
 CREATE INDEX IF NOT EXISTS idx_admin_profiles_department
   ON public.admin_profiles (department);
 
+-- 2B2. Department project guides / faculty mentors
+CREATE TABLE IF NOT EXISTS public.project_guides (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  department text NOT NULL CHECK (public.is_valid_department(department)),
+  full_name text NOT NULL CHECK (char_length(btrim(full_name)) BETWEEN 2 AND 120),
+  designation text CHECK (designation IS NULL OR char_length(btrim(designation)) <= 120),
+  email text CHECK (email IS NULL OR char_length(btrim(email)) BETWEEN 3 AND 160),
+  created_by uuid REFERENCES public.admin_profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  updated_at timestamptz NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_guides_dept_name_ci
+  ON public.project_guides (department, lower(btrim(full_name)));
+CREATE INDEX IF NOT EXISTS idx_project_guides_department
+  ON public.project_guides (department, full_name);
+
 -- 2C. Hackathons
 CREATE TABLE IF NOT EXISTS public.hackathons (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -281,6 +298,7 @@ CREATE TABLE IF NOT EXISTS public.registrations (
     registration_status IN ('registered', 'pending', 'waitlisted', 'cancelled', 'completed')
   ),
   team_name text,
+  project_guide_id uuid REFERENCES public.project_guides(id) ON DELETE SET NULL,
   academic_year_snapshot smallint NOT NULL,
   semester_snapshot smallint NOT NULL,
   department_snapshot text NOT NULL CHECK (public.is_valid_department(department_snapshot)),
@@ -292,12 +310,18 @@ CREATE TABLE IF NOT EXISTS public.registrations (
     CHECK (public.is_valid_year_semester(academic_year_snapshot, semester_snapshot))
 );
 
+ALTER TABLE public.registrations
+  ADD COLUMN IF NOT EXISTS project_guide_id uuid REFERENCES public.project_guides(id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS idx_registrations_hackathon_status
   ON public.registrations (hackathon_id, registration_status);
 CREATE INDEX IF NOT EXISTS idx_registrations_student_registered_at
   ON public.registrations (student_id, registered_at DESC);
 CREATE INDEX IF NOT EXISTS idx_registrations_department_snapshot
   ON public.registrations (department_snapshot);
+CREATE INDEX IF NOT EXISTS idx_registrations_project_guide
+  ON public.registrations (project_guide_id)
+  WHERE project_guide_id IS NOT NULL;
 
 -- 2F. Saved hackathons (bookmarks)
 CREATE TABLE IF NOT EXISTS public.saved_hackathons (
@@ -836,6 +860,17 @@ BEGIN
       RAISE EXCEPTION 'The registration deadline for this hackathon has passed.';
     END IF;
 
+    IF NEW.project_guide_id IS NOT NULL THEN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM public.project_guides pg
+        WHERE pg.id = NEW.project_guide_id
+          AND pg.department = v_hackathon.department
+      ) THEN
+        RAISE EXCEPTION 'Selected project guide does not belong to this department.';
+      END IF;
+    END IF;
+
     NEW.academic_year_snapshot := v_profile.academic_year;
     NEW.semester_snapshot := v_profile.semester;
     NEW.department_snapshot := v_profile.department;
@@ -869,7 +904,28 @@ BEGIN
       RAISE EXCEPTION 'registrations.team_name cannot be modified after registration.';
     END IF;
 
+    IF NEW.project_guide_id IS DISTINCT FROM OLD.project_guide_id
+       AND NEW.project_guide_id IS NOT NULL THEN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM public.project_guides pg
+        WHERE pg.id = NEW.project_guide_id
+          AND pg.department = OLD.department_snapshot
+      ) THEN
+        RAISE EXCEPTION 'Selected project guide does not belong to this department.';
+      END IF;
+    END IF;
+
     IF NOT v_is_service_role THEN
+      IF pg_catalog.current_setting('hackhub.allow_team_guide_sync', true) = 'on'
+         AND CURRENT_USER IN ('postgres', 'supabase_admin') THEN
+        IF NEW.registration_status IS DISTINCT FROM OLD.registration_status THEN
+          RAISE EXCEPTION 'Guide sync cannot change registration status.';
+        END IF;
+        NEW.updated_at := v_now;
+        RETURN NEW;
+      END IF;
+
       SELECT EXISTS (
         SELECT 1
         FROM public.hackathons h
@@ -907,9 +963,13 @@ BEGIN
         IF OLD.student_id IS DISTINCT FROM v_uid THEN
           RAISE EXCEPTION 'You do not have permission to update this registration.';
         END IF;
-        IF OLD.registration_status NOT IN ('registered', 'pending', 'waitlisted')
-           OR NEW.registration_status <> 'cancelled' THEN
-          RAISE EXCEPTION 'Students may only cancel an active registration.';
+        IF NEW.registration_status IS DISTINCT FROM OLD.registration_status THEN
+          IF OLD.registration_status NOT IN ('registered', 'pending', 'waitlisted')
+             OR NEW.registration_status <> 'cancelled' THEN
+            RAISE EXCEPTION 'Students may only cancel an active registration.';
+          END IF;
+        ELSIF OLD.registration_status = 'cancelled' THEN
+          RAISE EXCEPTION 'Cancelled registrations cannot be modified.';
         END IF;
       END IF;
     END IF;
@@ -1692,6 +1752,98 @@ REVOKE ALL ON FUNCTION public.get_department_teams_for_admin() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_department_teams_for_admin() FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_department_teams_for_admin() TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.set_registration_project_guide(
+  p_registration_id uuid,
+  p_project_guide_id uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_reg public.registrations%ROWTYPE;
+  v_team_id uuid;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  SELECT * INTO v_reg
+  FROM public.registrations
+  WHERE id = p_registration_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Registration record not found.';
+  END IF;
+
+  IF v_reg.student_id IS DISTINCT FROM v_uid THEN
+    RAISE EXCEPTION 'You do not have permission to update this registration.';
+  END IF;
+
+  IF v_reg.registration_status = 'cancelled' THEN
+    RAISE EXCEPTION 'Cancelled registrations cannot be updated.';
+  END IF;
+
+  IF p_project_guide_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.project_guides pg
+      WHERE pg.id = p_project_guide_id
+        AND pg.department = v_reg.department_snapshot
+    ) THEN
+      RAISE EXCEPTION 'Selected project guide is unavailable for your department.';
+    END IF;
+  END IF;
+
+  SELECT t.id INTO v_team_id
+  FROM public.teams t
+  JOIN public.team_members tm ON tm.team_id = t.id
+  WHERE t.hackathon_id = v_reg.hackathon_id
+    AND tm.student_id = v_reg.student_id
+    AND tm.status = 'accepted'
+  LIMIT 1;
+
+  PERFORM pg_catalog.set_config('hackhub.allow_team_guide_sync', 'on', true);
+
+  UPDATE public.registrations
+  SET project_guide_id = p_project_guide_id
+  WHERE id = v_reg.id;
+
+  IF v_team_id IS NOT NULL THEN
+    UPDATE public.registrations r
+    SET project_guide_id = p_project_guide_id
+    WHERE r.hackathon_id = v_reg.hackathon_id
+      AND r.registration_status <> 'cancelled'
+      AND r.id <> v_reg.id
+      AND EXISTS (
+        SELECT 1
+        FROM public.team_members tm
+        WHERE tm.team_id = v_team_id
+          AND tm.student_id = r.student_id
+          AND tm.status = 'accepted'
+      );
+  ELSIF v_reg.team_name IS NOT NULL AND pg_catalog.btrim(v_reg.team_name) <> '' THEN
+    UPDATE public.registrations r
+    SET project_guide_id = p_project_guide_id
+    WHERE r.hackathon_id = v_reg.hackathon_id
+      AND r.registration_status <> 'cancelled'
+      AND r.id <> v_reg.id
+      AND lower(pg_catalog.btrim(coalesce(r.team_name, ''))) = lower(pg_catalog.btrim(v_reg.team_name));
+  END IF;
+
+  PERFORM pg_catalog.set_config('hackhub.allow_team_guide_sync', 'off', true);
+
+  RETURN p_project_guide_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_registration_project_guide(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.set_registration_project_guide(uuid, uuid) FROM anon;
+GRANT EXECUTE ON FUNCTION public.set_registration_project_guide(uuid, uuid) TO authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 4. Triggers
 -- ----------------------------------------------------------------------------
@@ -1730,6 +1882,12 @@ CREATE TRIGGER trg_admin_profiles_lock_department
   BEFORE UPDATE ON public.admin_profiles
   FOR EACH ROW
   EXECUTE FUNCTION public.prevent_admin_department_change();
+
+DROP TRIGGER IF EXISTS trg_project_guides_set_updated_at ON public.project_guides;
+CREATE TRIGGER trg_project_guides_set_updated_at
+  BEFORE UPDATE ON public.project_guides
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
 
 DROP TRIGGER IF EXISTS trg_hackathons_set_updated_at ON public.hackathons;
 CREATE TRIGGER trg_hackathons_set_updated_at
@@ -1804,7 +1962,7 @@ CREATE TRIGGER trg_submissions_set_updated_at
   EXECUTE FUNCTION public.set_updated_at();
 
 -- ----------------------------------------------------------------------------
--- 5. Row Level Security (RLS) & Least-Privilege Table Grants (All 10 Tables)
+-- 5. Row Level Security (RLS) & Least-Privilege Table Grants (All 11 Tables)
 -- ----------------------------------------------------------------------------
 
 -- 5A. public.profiles
@@ -1847,6 +2005,84 @@ DROP POLICY IF EXISTS "Admins can view own admin profile" ON public.admin_profil
 CREATE POLICY "Admins can view own admin profile"
   ON public.admin_profiles FOR SELECT TO authenticated
   USING (auth.uid() = id AND is_active = true);
+
+-- 5B2. public.project_guides
+ALTER TABLE public.project_guides ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.project_guides FROM anon;
+REVOKE ALL ON TABLE public.project_guides FROM authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.project_guides TO authenticated;
+
+DROP POLICY IF EXISTS "Admins can view own department project guides" ON public.project_guides;
+CREATE POLICY "Admins can view own department project guides"
+  ON public.project_guides FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.department = project_guides.department
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins can create own department project guides" ON public.project_guides;
+CREATE POLICY "Admins can create own department project guides"
+  ON public.project_guides FOR INSERT TO authenticated
+  WITH CHECK (
+    (created_by IS NULL OR created_by = auth.uid())
+    AND EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = project_guides.department
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins can update own department project guides" ON public.project_guides;
+CREATE POLICY "Admins can update own department project guides"
+  ON public.project_guides FOR UPDATE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = project_guides.department
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = project_guides.department
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins can delete own department project guides" ON public.project_guides;
+CREATE POLICY "Admins can delete own department project guides"
+  ON public.project_guides FOR DELETE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = auth.uid()
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = project_guides.department
+    )
+  );
+
+DROP POLICY IF EXISTS "Students can view own department project guides" ON public.project_guides;
+CREATE POLICY "Students can view own department project guides"
+  ON public.project_guides FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid()
+        AND p.department = project_guides.department
+    )
+  );
 
 -- 5C. public.hackathons
 ALTER TABLE public.hackathons ENABLE ROW LEVEL SECURITY;
@@ -2004,15 +2240,29 @@ CREATE POLICY "Students can create own eligible registration"
   );
 
 DROP POLICY IF EXISTS "Students can cancel own active registration" ON public.registrations;
-CREATE POLICY "Students can cancel own active registration"
+DROP POLICY IF EXISTS "Students can update own non-cancelled registration" ON public.registrations;
+CREATE POLICY "Students can update own non-cancelled registration"
   ON public.registrations FOR UPDATE TO authenticated
   USING (
     student_id = auth.uid()
-    AND registration_status IN ('registered', 'pending', 'waitlisted')
+    AND registration_status <> 'cancelled'
   )
   WITH CHECK (
     student_id = auth.uid()
-    AND registration_status = 'cancelled'
+    AND (
+      registration_status = 'cancelled'
+      OR (
+        registration_status IN ('registered', 'pending', 'waitlisted', 'completed')
+        AND (
+          project_guide_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM public.project_guides pg
+            WHERE pg.id = project_guide_id
+              AND pg.department = department_snapshot
+          )
+        )
+      )
+    )
   );
 
 DROP POLICY IF EXISTS "Admins can update own department registrations" ON public.registrations;

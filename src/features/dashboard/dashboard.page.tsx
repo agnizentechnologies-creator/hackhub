@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/shared/toast";
 import { cn, formatShortDate } from "@/lib/utils";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
@@ -28,9 +29,11 @@ import { HackathonCard } from "@/features/hackathons/components/hackathon-card";
 import { HackathonDetailsDialog } from "@/features/hackathons/components/hackathon-details-dialog";
 import {
   COMPETITION_CATEGORIES,
+  formatProjectGuideOptionLabel,
   type Hackathon,
 } from "@/features/hackathons/types";
 import {
+  useStudentProjectGuides,
   useStudentPublishedHackathons,
   useStudentRegistrationMutations,
   useStudentRegistrations,
@@ -93,11 +96,40 @@ export function StudentDashboard() {
   const { data: myTeams = [] } = useMyTeams(
     Boolean(isAuthenticated && isProfileComplete && profile?.id),
   );
-  const { registerMutation, cancelMutation } = useStudentRegistrationMutations();
+  const { data: projectGuides = [] } = useStudentProjectGuides();
+  const { registerMutation, cancelMutation, updateProjectGuideMutation } =
+    useStudentRegistrationMutations();
 
   const [quickSearch, setQuickSearch] = React.useState("");
   const [selectedHackathon, setSelectedHackathon] = React.useState<Hackathon | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
+  const [updatingGuideRegId, setUpdatingGuideRegId] = React.useState<string | null>(
+    null,
+  );
+
+  const projectGuideOptions = React.useMemo(
+    () =>
+      projectGuides.map((guide) => ({
+        value: guide.id,
+        label: formatProjectGuideOptionLabel(guide),
+      })),
+    [projectGuides],
+  );
+
+  const handleSelectProjectGuide = async (
+    registrationId: string,
+    projectGuideId: string | null,
+  ) => {
+    setUpdatingGuideRegId(registrationId);
+    try {
+      await updateProjectGuideMutation.mutateAsync({
+        registrationId,
+        projectGuideId,
+      });
+    } finally {
+      setUpdatingGuideRegId((prev) => (prev === registrationId ? null : prev));
+    }
+  };
 
   const savedHackathonsList = React.useMemo(
     () => hackathons.filter((item) => savedIds.has(item.id)),
@@ -749,6 +781,37 @@ export function StudentDashboard() {
                             </span>
                           )}
                         </div>
+                        {entry.registrationStatus !== "cancelled" ? (
+                          <div className="pt-1">
+                            <Select
+                              label="Project Guide"
+                              aria-label={`Select project guide for ${entry.hackathon?.title ?? "registration"}`}
+                              value={entry.projectGuideId ?? ""}
+                              disabled={
+                                projectGuides.length === 0 ||
+                                updatingGuideRegId === entry.id
+                              }
+                              options={
+                                projectGuides.length > 0
+                                  ? [
+                                      { value: "", label: "Select project guide..." },
+                                      ...projectGuideOptions,
+                                    ]
+                                  : [{ value: "", label: "No guides added yet" }]
+                              }
+                              onChange={(e) => {
+                                handleSelectProjectGuide(
+                                  entry.id,
+                                  e.target.value || null,
+                                ).catch(() => undefined);
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-secondary-text">
+                            Project Guide: {entry.projectGuide?.fullName ?? "—"}
+                          </p>
+                        )}
                         {matchedHackathon && (
                           <div className="pt-1">
                             <Button
@@ -775,6 +838,7 @@ export function StudentDashboard() {
                         <th className="py-2.5 px-5 font-medium">Competition</th>
                         <th className="py-2.5 px-3 font-medium">Status</th>
                         <th className="py-2.5 px-3 font-medium">Team</th>
+                        <th className="py-2.5 px-3 font-medium">Project Guide</th>
                         <th className="py-2.5 px-3 font-medium">Deadline</th>
                         <th className="py-2.5 px-3 font-medium">Registered</th>
                         <th className="py-2.5 px-5 font-medium text-right">Action</th>
@@ -805,6 +869,37 @@ export function StudentDashboard() {
                             </td>
                             <td className="py-3 px-3 text-secondary-text">
                               {entry.teamName ?? "Solo"}
+                            </td>
+                            <td className="py-3 px-3 min-w-[190px]">
+                              {entry.registrationStatus !== "cancelled" ? (
+                                <Select
+                                  aria-label={`Project guide for ${entry.hackathon?.title ?? "registration"}`}
+                                  value={entry.projectGuideId ?? ""}
+                                  disabled={
+                                    projectGuides.length === 0 ||
+                                    updatingGuideRegId === entry.id
+                                  }
+                                  options={
+                                    projectGuides.length > 0
+                                      ? [
+                                          { value: "", label: "Select project guide..." },
+                                          ...projectGuideOptions,
+                                        ]
+                                      : [{ value: "", label: "No guides added yet" }]
+                                  }
+                                  className="h-8 text-xs"
+                                  onChange={(e) => {
+                                    handleSelectProjectGuide(
+                                      entry.id,
+                                      e.target.value || null,
+                                    ).catch(() => undefined);
+                                  }}
+                                />
+                              ) : (
+                                <span className="text-secondary-text">
+                                  {entry.projectGuide?.fullName ?? "—"}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-3 font-mono text-secondary-text tabular-nums">
                               {entry.hackathon?.registrationDeadline
@@ -874,8 +969,11 @@ export function StudentDashboard() {
             ? registrationsByHackathonId.get(selectedHackathon.id) ?? null
             : null
         }
+        projectGuides={projectGuides}
         isRegistrationPending={registerMutation.isPending || cancelMutation.isPending}
+        isUpdatingProjectGuide={updateProjectGuideMutation.isPending}
         onRegisterInternal={(input) => registerMutation.mutateAsync(input)}
+        onUpdateProjectGuide={(input) => updateProjectGuideMutation.mutateAsync(input)}
         onCancelRegistration={(registrationId) =>
           cancelMutation.mutateAsync(registrationId)
         }

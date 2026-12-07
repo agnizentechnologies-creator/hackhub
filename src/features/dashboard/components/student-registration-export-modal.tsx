@@ -84,6 +84,7 @@ export function StudentRegistrationExportModal({
           "Competition",
           "Mode",
           "Team",
+          "Project Guide",
           "Status",
           "Deadline",
           "Registered Date",
@@ -97,6 +98,7 @@ export function StudentRegistrationExportModal({
           entry.hackathon?.title ?? "Competition",
           entry.hackathon?.mode ?? "—",
           entry.teamName ?? "Solo",
+          entry.projectGuide?.fullName ?? "—",
           entry.registrationStatus,
           entry.hackathon?.registrationDeadline
             ? formatShortDate(entry.hackathon.registrationDeadline)
