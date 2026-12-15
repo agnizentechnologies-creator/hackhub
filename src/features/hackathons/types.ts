@@ -222,6 +222,7 @@ export interface HackathonRegistrationRecord {
   hackathon?: {
     id: string;
     title: string;
+    registrationStart?: string;
     registrationDeadline: string;
     eventStartDate: string;
     eventEndDate: string;
@@ -255,6 +256,7 @@ export interface AdminRegistrationRecord {
     id: string;
     title: string;
     department: string;
+    registrationStart?: string;
     registrationDeadline: string;
     eventStartDate: string;
     eventEndDate: string;

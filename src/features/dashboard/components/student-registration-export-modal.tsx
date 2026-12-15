@@ -86,7 +86,8 @@ export function StudentRegistrationExportModal({
           "Team",
           "Project Guide",
           "Status",
-          "Deadline",
+          "Reg. Start Date",
+          "Reg. End Date",
           "Registered Date",
         ],
         rows: filteredRegistrations.map((entry, idx) => [
@@ -100,6 +101,9 @@ export function StudentRegistrationExportModal({
           entry.teamName ?? "Solo",
           entry.projectGuide?.fullName ?? "—",
           entry.registrationStatus,
+          entry.hackathon?.registrationStart
+            ? formatShortDate(entry.hackathon.registrationStart)
+            : "—",
           entry.hackathon?.registrationDeadline
             ? formatShortDate(entry.hackathon.registrationDeadline)
             : "—",

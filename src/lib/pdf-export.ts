@@ -28,9 +28,15 @@ const HEADER_FONT_SIZE = 7.5;
 const BODY_FONT_SIZE = 7.2;
 const LINE_HEIGHT = 10;
 const CELL_PAD_X = 5;
+const CELL_PAD_X_DENSE = 3.5;
 const CELL_PAD_Y = 4.5;
 
 const FONT_CHAR_WIDTH_RATIO = 0.52;
+const SHORT_DATE_LINE_RE = /^[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}$/;
+
+function getCellPadX(colCount: number): number {
+  return colCount >= 14 ? CELL_PAD_X_DENSE : CELL_PAD_X;
+}
 
 /**
  * Sanitizes a single line into printable WinAnsi / ASCII PDF text, replacing
@@ -188,7 +194,7 @@ function wrapTextToWidth(
 
 function computeColumnWidths(section: ExportTableSection): number[] {
   const colCount = Math.max(section.headers.length, 1);
-  const padPerCol = CELL_PAD_X * 2;
+  const padPerCol = getCellPadX(colCount) * 2;
   const availableTextWidth = Math.max(
     colCount * 14,
     CONTENT_WIDTH - colCount * padPerCol,
@@ -213,6 +219,10 @@ function computeColumnWidths(section: ExportTableSection): number[] {
       const cellText = normalizePdfText(section.rows[r]?.[c], true);
       for (const line of cellText.split("\n")) {
         if (line.length > maxCellLen) maxCellLen = line.length;
+        // Keep short formatted dates ("Dec 20, 2026") on a single line.
+        if (SHORT_DATE_LINE_RE.test(line) && line.length <= 13) {
+          longestShortToken = Math.max(longestShortToken, line.length);
+        }
         for (const token of line.split(/\s+/)) {
           // Reserve unbreakable floor for short tokens (statuses, modes, reg nos, IDs)
           // while letting emails/long URLs wrap naturally.
@@ -312,10 +322,11 @@ function drawTableRow(
 ): number {
   const fontName = options.isHeader ? "/F2" : "/F1";
   const fontSize = options.isHeader ? HEADER_FONT_SIZE : BODY_FONT_SIZE;
-  const maxLines = options.isHeader ? 2 : 12;
+  const maxLines = options.isHeader ? 3 : 12;
+  const cellPadX = getCellPadX(colWidths.length);
 
   const wrappedPerCol = colWidths.map((w, idx) =>
-    wrapTextToWidth(cells[idx] ?? "", w - CELL_PAD_X * 2, fontSize, maxLines),
+    wrapTextToWidth(cells[idx] ?? "", w - cellPadX * 2, fontSize, maxLines),
   );
   const lineCount = Math.max(1, ...wrappedPerCol.map((lines) => lines.length));
   const rowHeight = lineCount * LINE_HEIGHT + CELL_PAD_Y * 2;
@@ -362,7 +373,7 @@ function drawTableRow(
     for (let l = 0; l < lines.length; l++) {
       const textY = page.y - CELL_PAD_Y - fontSize - l * LINE_HEIGHT + 1;
       page.commands.push(
-        `BT ${fontName} ${fmt(fontSize)} Tf ${colorCmd} ${fmt(cursorX + CELL_PAD_X)} ${fmt(textY)} Td (${escapePdfLiteral(lines[l])}) Tj ET`,
+        `BT ${fontName} ${fmt(fontSize)} Tf ${colorCmd} ${fmt(cursorX + cellPadX)} ${fmt(textY)} Td (${escapePdfLiteral(lines[l])}) Tj ET`,
       );
     }
     cursorX += colW;
@@ -378,12 +389,13 @@ function estimateRowHeight(
   isHeader = false,
 ): number {
   const fontSize = isHeader ? HEADER_FONT_SIZE : BODY_FONT_SIZE;
-  const maxLines = isHeader ? 2 : 12;
+  const maxLines = isHeader ? 3 : 12;
+  const cellPadX = getCellPadX(colWidths.length);
   let maxRowLines = 1;
   for (let c = 0; c < colWidths.length; c++) {
     const lines = wrapTextToWidth(
       cells[c] ?? "",
-      colWidths[c] - CELL_PAD_X * 2,
+      colWidths[c] - cellPadX * 2,
       fontSize,
       maxLines,
     );

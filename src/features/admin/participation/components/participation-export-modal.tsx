@@ -11,6 +11,7 @@ import {
   getExportSubmitLabel,
   getFilenameHelperText,
 } from "@/lib/tabular-export";
+import { formatShortDate } from "@/lib/utils";
 import {
   REGISTRATION_STATUSES,
   type AdminRegistrationRecord,
@@ -66,6 +67,17 @@ function buildDefaultFilename(
   return `${dept}-registered-details-${today}`;
 }
 
+function toDateInputKey(value: string): string {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return trimmed.slice(0, 10);
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, "0");
+  const d = String(parsed.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 /**
  * Structured form modal for configuring and downloading department registrations
  * and team rosters in Excel (.xlsx) and/or PDF (.pdf) format.
@@ -88,6 +100,8 @@ export function ParticipationExportModal({
   const [statusScope, setStatusScope] = React.useState(initialStatusFilter);
   const [yearScope, setYearScope] = React.useState(initialYearFilter);
   const [semesterScope, setSemesterScope] = React.useState(initialSemesterFilter);
+  const [regDateFrom, setRegDateFrom] = React.useState("");
+  const [regDateTo, setRegDateTo] = React.useState("");
   const [template, setTemplate] = React.useState<ExportTemplate>("full");
   const [teamGrouping, setTeamGrouping] = React.useState<TeamGroupingMode>("grouped");
   const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
@@ -106,6 +120,8 @@ export function ParticipationExportModal({
       setStatusScope(initialStatusFilter);
       setYearScope(initialYearFilter);
       setSemesterScope(initialSemesterFilter);
+      setRegDateFrom("");
+      setRegDateTo("");
       setTemplate("full");
       setTeamGrouping("grouped");
       setExportFormat("xlsx");
@@ -175,9 +191,22 @@ export function ParticipationExportModal({
       ) {
         return false;
       }
+      if (regDateFrom || regDateTo) {
+        const regDay = toDateInputKey(reg.registeredAt);
+        if (regDateFrom && regDay < regDateFrom) return false;
+        if (regDateTo && regDay > regDateTo) return false;
+      }
       return true;
     });
-  }, [registrations, hackathonId, statusScope, yearScope, semesterScope]);
+  }, [
+    registrations,
+    hackathonId,
+    statusScope,
+    yearScope,
+    semesterScope,
+    regDateFrom,
+    regDateTo,
+  ]);
 
   const matchingTeams = React.useMemo(() => {
     return teams.filter((team) => {
@@ -228,6 +257,8 @@ export function ParticipationExportModal({
     ],
   );
 
+  const hasInvalidDateRange =
+    Boolean(regDateFrom && regDateTo) && regDateFrom > regDateTo;
   const hasSelectedSheet = includeRegistrations || includeTeams;
   const totalExportRows =
     (includeRegistrations ? builtExport.registrationEntryCount : 0) +
@@ -244,13 +275,18 @@ export function ParticipationExportModal({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!hasSelectedSheet || totalExportRows === 0) return;
+    if (hasInvalidDateRange || !hasSelectedSheet || totalExportRows === 0) return;
 
     const selectedCompetition =
       hackathonId === "all"
         ? "All department competitions"
         : hackathonOptions.find((opt) => opt.value === hackathonId)?.label ??
           "Selected competition";
+
+    const dateRangeLabel =
+      regDateFrom || regDateTo
+        ? ` | Registered: ${regDateFrom ? formatShortDate(regDateFrom) : "Start"} - ${regDateTo ? formatShortDate(regDateTo) : "Latest"}`
+        : "";
 
     const result = exportTabularReport({
       filenameBase: filename,
@@ -262,7 +298,7 @@ export function ParticipationExportModal({
           template === "attendance"
             ? `${departmentName} - Attendance & Check-In Sheet`
             : `${departmentName} - Participation Ledger`,
-        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`} | Sem: ${semesterScope === "all" ? "All" : `Sem ${semesterScope}`} | View: ${teamGrouping === "grouped" ? "Grouped by Team" : "Individual Rows"}`,
+        subtitle: `Competition: ${selectedCompetition} | Status: ${statusScope} | Year: ${yearScope === "all" ? "All" : `Year ${yearScope}`} | Sem: ${semesterScope === "all" ? "All" : `Sem ${semesterScope}`}${dateRangeLabel} | View: ${teamGrouping === "grouped" ? "Grouped by Team" : "Individual Rows"}`,
         generatedBy: `${departmentName} (${departmentCode}) Admin Console`,
       },
     });
@@ -341,6 +377,26 @@ export function ParticipationExportModal({
               ]}
               value={semesterScope}
               onChange={(e) => setSemesterScope(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Input
+              label="Registration Start Date (From)"
+              type="date"
+              value={regDateFrom}
+              onChange={(e) => setRegDateFrom(e.target.value)}
+            />
+            <Input
+              label="Registration End Date (To)"
+              type="date"
+              value={regDateTo}
+              onChange={(e) => setRegDateTo(e.target.value)}
+              error={
+                hasInvalidDateRange
+                  ? "End date must be on or after start date."
+                  : undefined
+              }
             />
           </div>
 
@@ -468,7 +524,7 @@ export function ParticipationExportModal({
             type="submit"
             variant="primary"
             size="sm"
-            disabled={!hasSelectedSheet || totalExportRows === 0}
+            disabled={hasInvalidDateRange || !hasSelectedSheet || totalExportRows === 0}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             {getExportSubmitLabel(exportFormat)}

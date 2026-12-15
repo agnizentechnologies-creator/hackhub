@@ -881,6 +881,7 @@ interface SavedHackathonRow {
 interface RegistrationJoinedHackathonRow {
   id: string;
   title: string;
+  registration_start: string;
   registration_deadline: string;
   event_start_date: string;
   event_end_date: string;
@@ -1048,6 +1049,7 @@ function mapRegistrationRow(row: RegistrationRow): HackathonRegistrationRecord {
       ? {
           id: joined.id,
           title: joined.title,
+          registrationStart: toDateOnlyString(joined.registration_start),
           registrationDeadline: toDateOnlyString(joined.registration_deadline),
           eventStartDate: toDateOnlyString(joined.event_start_date),
           eventEndDate: toDateOnlyString(joined.event_end_date),
@@ -1130,10 +1132,10 @@ export async function removeStudentSavedHackathon(
 }
 
 const LEGACY_REGISTRATION_SELECT_COLUMNS =
-  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, hackathons (id, title, registration_deadline, event_start_date, event_end_date, mode, status)";
+  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, hackathons (id, title, registration_start, registration_deadline, event_start_date, event_end_date, mode, status)";
 
 const REGISTRATION_SELECT_COLUMNS =
-  "id, student_id, hackathon_id, registration_status, team_name, project_guide_id, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, project_guides (id, full_name, designation), hackathons (id, title, registration_deadline, event_start_date, event_end_date, mode, status)";
+  "id, student_id, hackathon_id, registration_status, team_name, project_guide_id, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, project_guides (id, full_name, designation), hackathons (id, title, registration_start, registration_deadline, event_start_date, event_end_date, mode, status)";
 
 const PROJECT_GUIDE_SELECT_COLUMNS =
   "id, department, full_name, designation, email, created_by, created_at, updated_at";
@@ -1385,10 +1387,10 @@ interface AdminRegistrationRow {
 }
 
 const LEGACY_ADMIN_REGISTRATION_SELECT_COLUMNS =
-  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
+  "id, student_id, hackathon_id, registration_status, team_name, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_start, registration_deadline, event_start_date, event_end_date, mode, status)";
 
 const ADMIN_REGISTRATION_SELECT_COLUMNS =
-  "id, student_id, hackathon_id, registration_status, team_name, project_guide_id, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, project_guides (id, full_name, designation), profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_deadline, event_start_date, event_end_date, mode, status)";
+  "id, student_id, hackathon_id, registration_status, team_name, project_guide_id, academic_year_snapshot, semester_snapshot, department_snapshot, registered_at, updated_at, project_guides (id, full_name, designation), profiles (id, student_uid, full_name, register_number, college_email, department), hackathons!inner (id, title, department, registration_start, registration_deadline, event_start_date, event_end_date, mode, status)";
 
 function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRecord {
   const joinedHackathon = Array.isArray(row.hackathons)
@@ -1433,6 +1435,7 @@ function mapAdminRegistrationRow(row: AdminRegistrationRow): AdminRegistrationRe
           id: joinedHackathon.id,
           title: joinedHackathon.title,
           department: joinedHackathon.department,
+          registrationStart: toDateOnlyString(joinedHackathon.registration_start),
           registrationDeadline: toDateOnlyString(joinedHackathon.registration_deadline),
           eventStartDate: toDateOnlyString(joinedHackathon.event_start_date),
           eventEndDate: toDateOnlyString(joinedHackathon.event_end_date),
