@@ -29,13 +29,16 @@ const BODY_FONT_SIZE = 7.2;
 const LINE_HEIGHT = 10;
 const CELL_PAD_X = 5;
 const CELL_PAD_X_DENSE = 3.5;
+const CELL_PAD_X_COMPACT = 2.5;
 const CELL_PAD_Y = 4.5;
 
 const FONT_CHAR_WIDTH_RATIO = 0.52;
 const SHORT_DATE_LINE_RE = /^[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}$/;
 
 function getCellPadX(colCount: number): number {
-  return colCount >= 14 ? CELL_PAD_X_DENSE : CELL_PAD_X;
+  if (colCount >= 16) return CELL_PAD_X_COMPACT;
+  if (colCount >= 14) return CELL_PAD_X_DENSE;
+  return CELL_PAD_X;
 }
 
 /**

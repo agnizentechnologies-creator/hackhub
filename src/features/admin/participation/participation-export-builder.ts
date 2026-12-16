@@ -36,6 +36,11 @@ interface ConsolidatedMemberLine {
   roleLabel: string;
 }
 
+function formatOptionalDate(value?: string | null): string {
+  const trimmed = value?.trim();
+  return trimmed ? formatShortDate(trimmed) : "—";
+}
+
 function findMatchingTeamForRegistration(
   reg: AdminRegistrationRecord,
   allTeams: readonly HackathonTeam[],
@@ -264,6 +269,8 @@ export function buildParticipationExportSections(
             "Year",
             "Sem",
             "Competition",
+            "Reg. Start Date",
+            "Reg. End Date",
             "Event Start Date",
             "Event End Date",
             "Project Guide",
@@ -283,12 +290,10 @@ export function buildParticipationExportSections(
             entry.members.map((m) => `Y${m.academicYear}`).join("\n"),
             entry.members.map((m) => `S${m.semester}`).join("\n"),
             entry.primary.hackathon?.title ?? "Competition",
-            entry.primary.hackathon?.eventStartDate
-              ? formatShortDate(entry.primary.hackathon.eventStartDate)
-              : "—",
-            entry.primary.hackathon?.eventEndDate
-              ? formatShortDate(entry.primary.hackathon.eventEndDate)
-              : "—",
+            formatOptionalDate(entry.primary.hackathon?.registrationStart),
+            formatOptionalDate(entry.primary.hackathon?.registrationDeadline),
+            formatOptionalDate(entry.primary.hackathon?.eventStartDate),
+            formatOptionalDate(entry.primary.hackathon?.eventEndDate),
             entry.projectGuideLabel,
             entry.statuses.join(", "),
             "",
@@ -308,11 +313,13 @@ export function buildParticipationExportSections(
             "Year",
             "Sem",
             "Competition",
-            "Event Start Date",
-            "Event End Date",
             "Project Guide",
             "Mode",
             "Status",
+            "Reg. Start Date",
+            "Reg. End Date",
+            "Event Start Date",
+            "Event End Date",
             "Registered Date",
           ],
           rows: groupedEntries.map((entry, idx) => {
@@ -342,15 +349,13 @@ export function buildParticipationExportSections(
               entry.members.map((m) => `Y${m.academicYear}`).join("\n"),
               entry.members.map((m) => `S${m.semester}`).join("\n"),
               entry.primary.hackathon?.title ?? "Competition",
-              entry.primary.hackathon?.eventStartDate
-                ? formatShortDate(entry.primary.hackathon.eventStartDate)
-                : "—",
-              entry.primary.hackathon?.eventEndDate
-                ? formatShortDate(entry.primary.hackathon.eventEndDate)
-                : "—",
               entry.projectGuideLabel,
               entry.primary.hackathon?.mode ?? "—",
               entry.statuses.join(", "),
+              formatOptionalDate(entry.primary.hackathon?.registrationStart),
+              formatOptionalDate(entry.primary.hackathon?.registrationDeadline),
+              formatOptionalDate(entry.primary.hackathon?.eventStartDate),
+              formatOptionalDate(entry.primary.hackathon?.eventEndDate),
               formatShortDate(entry.primary.registeredAt),
             ];
           }),
@@ -366,6 +371,8 @@ export function buildParticipationExportSections(
           "Register No.",
           "Year / Sem",
           "Competition",
+          "Reg. Start Date",
+          "Reg. End Date",
           "Event Start Date",
           "Event End Date",
           "Team",
@@ -381,12 +388,10 @@ export function buildParticipationExportSections(
           reg.student?.registerNumber ?? "—",
           `Y${reg.academicYearSnapshot} · S${reg.semesterSnapshot}`,
           reg.hackathon?.title ?? "Competition",
-          reg.hackathon?.eventStartDate
-            ? formatShortDate(reg.hackathon.eventStartDate)
-            : "—",
-          reg.hackathon?.eventEndDate
-            ? formatShortDate(reg.hackathon.eventEndDate)
-            : "—",
+          formatOptionalDate(reg.hackathon?.registrationStart),
+          formatOptionalDate(reg.hackathon?.registrationDeadline),
+          formatOptionalDate(reg.hackathon?.eventStartDate),
+          formatOptionalDate(reg.hackathon?.eventEndDate),
           reg.teamName ?? "Solo",
           reg.projectGuide?.fullName ?? "—",
           reg.registrationStatus,
@@ -407,12 +412,14 @@ export function buildParticipationExportSections(
           "Academic Year",
           "Semester",
           "Competition",
-          "Event Start Date",
-          "Event End Date",
           "Mode",
           "Team",
           "Project Guide",
           "Registration Status",
+          "Reg. Start Date",
+          "Reg. End Date",
+          "Event Start Date",
+          "Event End Date",
           "Registered Date",
           "Last Updated",
         ],
@@ -426,16 +433,14 @@ export function buildParticipationExportSections(
           `Year ${reg.academicYearSnapshot}`,
           `Semester ${reg.semesterSnapshot}`,
           reg.hackathon?.title ?? "Competition",
-          reg.hackathon?.eventStartDate
-            ? formatShortDate(reg.hackathon.eventStartDate)
-            : "—",
-          reg.hackathon?.eventEndDate
-            ? formatShortDate(reg.hackathon.eventEndDate)
-            : "—",
           reg.hackathon?.mode ?? "—",
           reg.teamName ?? "Solo",
           reg.projectGuide?.fullName ?? "—",
           reg.registrationStatus,
+          formatOptionalDate(reg.hackathon?.registrationStart),
+          formatOptionalDate(reg.hackathon?.registrationDeadline),
+          formatOptionalDate(reg.hackathon?.eventStartDate),
+          formatOptionalDate(reg.hackathon?.eventEndDate),
           formatShortDate(reg.registeredAt),
           formatShortDate(reg.updatedAt),
         ]),
