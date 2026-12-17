@@ -217,14 +217,39 @@ export function HackathonCard({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={() => (onViewDetails ?? onRegister)?.(hackathon)}
-          >
-            View Details
-          </Button>
+          {onViewDetails && onRegister && discovery.isRegistrationOpen && (!registration || registration.registrationStatus === "cancelled") ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onViewDetails(hackathon)}
+              >
+                Details
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => onRegister(hackathon)}
+              >
+                {registration?.registrationStatus === "cancelled" ? "Re-apply" : "Apply Now"}
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              variant={registration && registration.registrationStatus !== "cancelled" ? "secondary" : "primary"}
+              size="sm"
+              onClick={() => (onViewDetails ?? onRegister)?.(hackathon)}
+            >
+              {registration && registration.registrationStatus !== "cancelled"
+                ? "Registered · Manage"
+                : discovery.isRegistrationOpen
+                  ? "Apply Now"
+                  : "View Details"}
+            </Button>
+          )}
           {safeOfficialUrl && (
             <a
               href={safeOfficialUrl}

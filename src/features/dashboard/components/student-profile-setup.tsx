@@ -244,8 +244,7 @@ export function StudentProfileSetup({
                 label="Academic Year"
                 required
                 placeholder="Select academic year"
-                disabled={!isOnboarding}
-                helperText={!isOnboarding ? "Academic year is managed by your department." : undefined}
+                helperText={!isOnboarding ? "Update when advancing to the next academic year." : undefined}
                 options={ACADEMIC_YEARS}
                 value={selectedYear}
                 {...register("academicYear", { onChange: handleYearChange })}
@@ -260,13 +259,11 @@ export function StudentProfileSetup({
                 }
                 options={availableSemesters}
                 value={selectedSemester}
-                disabled={!isOnboarding || availableSemesters.length === 0}
+                disabled={availableSemesters.length === 0}
                 {...register("semester")}
                 error={errors.semester?.message}
                 helperText={
-                  !isOnboarding
-                    ? "Current semester is managed by your department."
-                    : selectedYear && !errors.semester
+                  selectedYear && !errors.semester
                     ? `Available options for ${selectedYear}.`
                     : undefined
                 }

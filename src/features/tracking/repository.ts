@@ -136,6 +136,19 @@ export async function upsertDailyCheckin(
 }
 
 /**
+ * Deletes an accidental daily check-in owned by the student or their accepted team.
+ */
+export async function deleteDailyCheckin(checkinId: string): Promise<void> {
+  const { error } = await supabase.rpc("delete_daily_checkin", {
+    p_checkin_id: checkinId,
+  });
+
+  if (error) {
+    throw new Error(formatCheckinError(error, "Unable to delete daily check-in."));
+  }
+}
+
+/**
  * Fetches all daily PPT & project progress check-ins for the signed-in admin's department.
  */
 export async function listDepartmentDailyCheckinsForAdmin(): Promise<

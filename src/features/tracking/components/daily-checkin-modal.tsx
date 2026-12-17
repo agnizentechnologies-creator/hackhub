@@ -1,5 +1,12 @@
 import * as React from "react";
-import { AlertCircle, Calendar, CheckCircle2, FileText, Users } from "lucide-react";
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  FileText,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ModalShell } from "@/components/ui/modal-shell";
@@ -13,7 +20,7 @@ import {
   type PptStatus,
   type ProjectStage,
 } from "../types";
-import type { FollowUpDateBounds } from "../utils";
+import { getWeekStartIso, type FollowUpDateBounds } from "../utils";
 
 export interface DailyCheckinModalProps {
   open: boolean;
@@ -25,6 +32,7 @@ export interface DailyCheckinModalProps {
   existingCheckins: readonly DailyCheckinRecord[];
   initialDate?: string;
   isSubmitting: boolean;
+  isDeleting?: boolean;
   onSubmit: (input: {
     hackathonId: string;
     checkinDate: string;
@@ -32,6 +40,7 @@ export interface DailyCheckinModalProps {
     projectStage: ProjectStage | null;
     writtenStatement: string | null;
   }) => Promise<unknown>;
+  onDelete?: (checkinId: string) => Promise<unknown>;
 }
 
 export function DailyCheckinModal({
@@ -44,14 +53,20 @@ export function DailyCheckinModal({
   existingCheckins,
   initialDate,
   isSubmitting,
+  isDeleting = false,
   onSubmit,
+  onDelete,
 }: DailyCheckinModalProps) {
-  const defaultDate =
-    initialDate && bounds.loggableDates.includes(initialDate)
-      ? initialDate
-      : bounds.maxLoggableDate;
+  const initialWeek = initialDate
+    ? getWeekStartIso(initialDate)
+    : bounds.maxWeekStart;
+  const defaultWeek = bounds.loggableWeeks.some(
+    (w) => w.weekStart === initialWeek,
+  )
+    ? initialWeek
+    : bounds.maxWeekStart;
 
-  const [checkinDate, setCheckinDate] = React.useState(defaultDate);
+  const [checkinWeek, setCheckinWeek] = React.useState(defaultWeek);
   const [pptStatus, setPptStatus] = React.useState<PptStatus>("in_progress");
   const [projectStage, setProjectStage] = React.useState<ProjectStage | "">(
     "development",
@@ -59,17 +74,17 @@ export function DailyCheckinModal({
   const [writtenStatement, setWrittenStatement] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
 
-  const checkinsByDate = React.useMemo(() => {
+  const checkinsByWeek = React.useMemo(() => {
     const map = new Map<string, DailyCheckinRecord>();
     for (const item of existingCheckins) {
-      map.set(item.checkinDate, item);
+      map.set(getWeekStartIso(item.checkinDate), item);
     }
     return map;
   }, [existingCheckins]);
 
-  const hydrateForDate = React.useCallback(
-    (dateKey: string) => {
-      const existing = checkinsByDate.get(dateKey);
+  const hydrateForWeek = React.useCallback(
+    (weekStartKey: string) => {
+      const existing = checkinsByWeek.get(weekStartKey);
       if (existing) {
         setPptStatus(existing.pptStatus);
         setProjectStage(existing.projectStage ?? "");
@@ -82,16 +97,18 @@ export function DailyCheckinModal({
       }
       setFormError(null);
     },
-    [checkinsByDate, existingCheckins],
+    [checkinsByWeek, existingCheckins],
   );
 
   const [prevSessionKey, setPrevSessionKey] = React.useState("");
-  const sessionKey = open ? `${hackathonId}:${defaultDate}` : "";
+  const sessionKey = open ? `${hackathonId}:${defaultWeek}` : "";
   if (sessionKey !== prevSessionKey) {
     setPrevSessionKey(sessionKey);
     if (open) {
-      setCheckinDate(defaultDate);
-      const existing = existingCheckins.find((c) => c.checkinDate === defaultDate);
+      setCheckinWeek(defaultWeek);
+      const existing = existingCheckins.find(
+        (c) => getWeekStartIso(c.checkinDate) === defaultWeek,
+      );
       if (existing) {
         setPptStatus(existing.pptStatus);
         setProjectStage(existing.projectStage ?? "");
@@ -106,16 +123,16 @@ export function DailyCheckinModal({
     }
   }
 
-  const existingForSelectedDate = checkinsByDate.get(checkinDate);
-  const dateOptions = React.useMemo(
+  const existingForSelectedWeek = checkinsByWeek.get(checkinWeek);
+  const weekOptions = React.useMemo(
     () =>
-      [...bounds.loggableDates]
+      [...bounds.loggableWeeks]
         .reverse()
-        .map((dateStr) => ({
-          value: dateStr,
-          label: `${formatShortDate(dateStr)}${checkinsByDate.has(dateStr) ? " (Logged)" : " (Pending)"}`,
+        .map((week) => ({
+          value: week.weekStart,
+          label: `${week.label}${checkinsByWeek.has(week.weekStart) ? " (Logged)" : " (Pending)"}`,
         })),
-    [bounds.loggableDates, checkinsByDate],
+    [bounds.loggableWeeks, checkinsByWeek],
   );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -133,7 +150,7 @@ export function DailyCheckinModal({
     try {
       await onSubmit({
         hackathonId,
-        checkinDate,
+        checkinDate: checkinWeek,
         pptStatus,
         projectStage: projectStage || null,
         writtenStatement: trimmedStatement || null,
@@ -141,7 +158,7 @@ export function DailyCheckinModal({
       onClose();
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Unable to save daily check-in.",
+        err instanceof Error ? err.message : "Unable to save weekly check-in.",
       );
     }
   };
@@ -150,7 +167,7 @@ export function DailyCheckinModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      ariaLabel="Daily PPT and Project Progress Check-In"
+      ariaLabel="Weekly PPT and Project Progress Check-In"
       maxWidthClassName="max-w-xl"
     >
       <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
@@ -158,7 +175,7 @@ export function DailyCheckinModal({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              Daily Follow-Up Check-In
+              Weekly Progress Check-In
             </span>
             {teamName ? (
               <Badge variant="violet" className="gap-1">
@@ -174,8 +191,8 @@ export function DailyCheckinModal({
           </h2>
           <p className="text-xs text-secondary-text">
             {teamName
-              ? "One daily update submitted by any accepted member covers the whole team."
-              : "Confirm your PPT submission status and update today's project progress."}
+              ? "Submit once per week — any accepted team member's update covers the entire team."
+              : "Confirm your PPT submission and share a quick weekly project status."}
           </p>
         </div>
 
@@ -191,37 +208,37 @@ export function DailyCheckinModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
           <Select
-            label="Check-In Date"
-            value={checkinDate}
-            disabled={dateOptions.length === 0 || isSubmitting}
+            label="Check-In Week"
+            value={checkinWeek}
+            disabled={weekOptions.length === 0 || isSubmitting}
             options={
-              dateOptions.length > 0
-                ? dateOptions
-                : [{ value: checkinDate, label: formatShortDate(checkinDate) }]
+              weekOptions.length > 0
+                ? weekOptions
+                : [{ value: checkinWeek, label: `Week of ${formatShortDate(checkinWeek)}` }]
             }
             onChange={(e) => {
-              const nextDate = e.target.value;
-              setCheckinDate(nextDate);
-              hydrateForDate(nextDate);
+              const nextWeek = e.target.value;
+              setCheckinWeek(nextWeek);
+              hydrateForWeek(nextWeek);
             }}
           />
           <div className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-secondary-text flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
             <span>
-              Follow-up window: {formatShortDate(bounds.startDate)} –{" "}
+              Event window: {formatShortDate(bounds.startDate)} –{" "}
               {formatShortDate(bounds.endDate)}
             </span>
           </div>
         </div>
 
-        {existingForSelectedDate && (
+        {existingForSelectedWeek && (
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-              Check-in already recorded for {formatShortDate(checkinDate)}
+              Logged for week of {formatShortDate(checkinWeek)}
             </span>
             <span className="text-[11px] text-emerald-800">
-              Updated by {existingForSelectedDate.updatedByName || existingForSelectedDate.submittedByName}
+              Updated by {existingForSelectedWeek.updatedByName || existingForSelectedWeek.submittedByName}
             </span>
           </div>
         )}
@@ -264,11 +281,11 @@ export function DailyCheckinModal({
           </div>
         </fieldset>
 
-        {/* 2. Daily Project Status (MCQ +/or Written Statement) */}
+        {/* 2. Weekly Project Status (MCQ +/or Written Statement) */}
         <fieldset className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <legend className="block text-xs font-semibold text-primary">
-              2. Today&apos;s Project Status (MCQ or Written Statement)
+              2. This Week&apos;s Project Status (MCQ or Written Statement)
             </legend>
             <button
               type="button"
@@ -323,29 +340,56 @@ export function DailyCheckinModal({
           maxLength={2000}
           value={writtenStatement}
           onChange={(e) => setWrittenStatement(e.target.value)}
-          placeholder="Describe what you completed today, PPT submission link/notes, or next milestone..."
-          helperText={`${writtenStatement.length}/2000 characters. You may choose an MCQ stage, write a statement, or both.`}
+          placeholder="Summarize this week's progress, PPT submission link/notes, or next milestone..."
+          helperText={`${writtenStatement.length}/2000 characters. Choose a stage, write a statement, or both.`}
         />
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onClose}
-            disabled={isSubmitting}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            isLoading={isSubmitting}
-            disabled={dateOptions.length === 0}
-          >
-            Save Daily Status
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+          {existingForSelectedWeek && onDelete ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-danger hover:text-danger"
+              isLoading={isDeleting}
+              disabled={isSubmitting || isDeleting}
+              onClick={async () => {
+                try {
+                  await onDelete(existingForSelectedWeek.id);
+                  onClose();
+                } catch (err) {
+                  setFormError(
+                    err instanceof Error ? err.message : "Unable to delete check-in.",
+                  );
+                }
+              }}
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              Remove Entry
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2 ml-auto">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onClose}
+              disabled={isSubmitting || isDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              isLoading={isSubmitting}
+              disabled={weekOptions.length === 0 || isDeleting}
+            >
+              Save Weekly Status
+            </Button>
+          </div>
         </div>
       </form>
     </ModalShell>

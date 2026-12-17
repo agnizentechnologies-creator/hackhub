@@ -65,6 +65,7 @@ export interface HackathonDetailsDialogProps {
     hackathonId: string;
     teamName?: string;
     projectGuideId?: string | null;
+    createTeamSquad?: boolean;
   }) => Promise<unknown>;
   onUpdateProjectGuide?: (input: {
     registrationId: string;
@@ -106,6 +107,7 @@ export function HackathonDetailsDialog({
 }: HackathonDetailsDialogProps) {
   const [registrationMode, setRegistrationMode] = React.useState<"solo" | "team">("team");
   const [teamName, setTeamName] = React.useState("");
+  const [createTeamSquad, setCreateTeamSquad] = React.useState(true);
   const [teamNameError, setTeamNameError] = React.useState<string | null>(null);
   const [selectedGuideId, setSelectedGuideId] = React.useState("");
   const [guideValidationError, setGuideValidationError] = React.useState<string | null>(
@@ -121,6 +123,7 @@ export function HackathonDetailsDialog({
     setTrackedHackathonId(currentHackathonId);
     setRegistrationMode(hackathon?.teamParticipation === "Solo" ? "solo" : "team");
     setTeamName("");
+    setCreateTeamSquad(true);
     setTeamNameError(null);
     setSelectedGuideId("");
     setGuideValidationError(null);
@@ -263,7 +266,7 @@ export function HackathonDetailsDialog({
                 type="button"
                 disabled={isBookmarkPending}
                 onClick={() => onToggleSave(hackathon)}
-                aria-label={isSaved ? "Remove bookmark" : "Save hackathon"}
+                aria-label={isSaved ? "Remove bookmark" : "Save hackathon for later"}
                 aria-pressed={isSaved}
                 className={cn(
                   "inline-flex min-h-[34px] items-center gap-1.5 rounded border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
@@ -276,16 +279,414 @@ export function HackathonDetailsDialog({
                   className={cn("w-3.5 h-3.5", isSaved && "fill-current")}
                   aria-hidden="true"
                 />
-                {isSaved ? "Saved" : "Save"}
+                {isSaved ? "Saved" : "Save for Later"}
               </button>
             )}
           </div>
         </div>
 
-        {/* 2. Hackathon Overview */}
+        {/* 2. Quick Apply / Registration Control (Top Priority) */}
+        <section className="p-5 sm:px-7 sm:py-5 space-y-3 bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-accent">
+              {registration
+                ? registration.registrationStatus === "cancelled"
+                  ? "Restore Cancelled Application"
+                  : "Your Application"
+                : "Apply on HackHub"}
+            </h3>
+            {registration && (
+              <span className="text-xs text-secondary-text tabular-nums">
+                Recorded {formatShortDate(registration.registeredAt)}
+              </span>
+            )}
+          </div>
+
+          {registration ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-primary">
+                      Application Status
+                    </span>
+                    <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
+                      {registration.registrationStatus}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-secondary-text">
+                    Mode:{" "}
+                    <span className="font-medium text-primary">
+                      {registration.teamName ? `Team (${registration.teamName})` : "Solo"}
+                    </span>
+                    {" · "}
+                    Guide:{" "}
+                    <span className="font-medium text-primary">
+                      {registration.projectGuide
+                        ? formatProjectGuideOptionLabel(registration.projectGuide)
+                        : "Not selected yet"}
+                    </span>
+                  </p>
+                  {registration.registrationStatus === "waitlisted" && (
+                    <p className="text-xs text-secondary-text">
+                      You are currently on the waitlist for this competition.
+                    </p>
+                  )}
+                </div>
+
+                {registration.registrationStatus !== "cancelled" &&
+                  (registration.registrationStatus === "registered" ||
+                    registration.registrationStatus === "pending" ||
+                    registration.registrationStatus === "waitlisted") &&
+                  onCancelRegistration &&
+                  !confirmCancel && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isRegistrationPending}
+                      onClick={() => setConfirmCancel(true)}
+                    >
+                      Cancel Registration
+                    </Button>
+                  )}
+              </div>
+
+              {registration.registrationStatus !== "cancelled" && (
+                <div className="rounded-xl border border-accent/25 bg-accent-tint/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-primary">
+                      Weekly PPT &amp; Project Follow-Up Active
+                    </p>
+                    <p className="text-[11px] text-secondary-text">
+                      Confirm your PPT submission and weekly project status in My Tracking.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hackathon.teamParticipation === "Team" && (
+                      <Link
+                        to={`/tracking?tab=team&createTeam=1&hackathonId=${encodeURIComponent(hackathon.id)}`}
+                        onClick={handleClose}
+                        className={getButtonClassName({ variant: "secondary", size: "sm" })}
+                      >
+                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                        Create / Manage Team
+                      </Link>
+                    )}
+                    <Link
+                      to="/tracking"
+                      onClick={handleClose}
+                      className={getButtonClassName({ variant: "primary", size: "sm" })}
+                    >
+                      <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      Open My Tracking
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {registration.registrationStatus !== "cancelled" &&
+                onUpdateProjectGuide && (
+                  <div className="rounded-xl border border-border bg-background/60 p-4 space-y-2">
+                    <Select
+                      label="Project Guide"
+                      value={registration.projectGuideId ?? ""}
+                      disabled={projectGuides.length === 0 || isUpdatingProjectGuide}
+                      options={
+                        projectGuides.length > 0
+                          ? [
+                              { value: "", label: "Select a project guide..." },
+                              ...guideOptions,
+                            ]
+                          : [{ value: "", label: "No project guides added by admin yet" }]
+                      }
+                      helperText={
+                        projectGuides.length > 0
+                          ? "You can select or update your project guide anytime, even after applying."
+                          : "Ask your department admin to add project guides in the Admin Panel."
+                      }
+                      onChange={async (e) => {
+                        const nextGuideId = e.target.value || null;
+                        try {
+                          await onUpdateProjectGuide({
+                            registrationId: registration.id,
+                            projectGuideId: nextGuideId,
+                          });
+                        } catch {
+                          // Error toast is handled by mutation.
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+
+              {registration.registrationStatus === "cancelled" && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-amber-950">
+                      Cancelled by mistake?
+                    </p>
+                    <p className="text-xs text-amber-900">
+                      {discovery.isRegistrationOpen
+                        ? "You can restore your registration anytime while applications are open."
+                        : "Applications are closed, so ask your department admin to restore your registration."}
+                    </p>
+                  </div>
+                  {discovery.isRegistrationOpen && onRegisterInternal && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      isLoading={isRegistrationPending}
+                      onClick={async () => {
+                        try {
+                          await onRegisterInternal({
+                            hackathonId: hackathon.id,
+                            teamName: registration.teamName ?? undefined,
+                            projectGuideId: registration.projectGuideId ?? null,
+                          });
+                        } catch {
+                          // Error toast handled by mutation.
+                        }
+                      }}
+                    >
+                      Restore Application
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {confirmCancel && onCancelRegistration && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/5 p-3">
+                  <span className="text-xs text-danger font-medium mr-auto">
+                    Cancel this application? You can restore it anytime while registration is open.
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={isRegistrationPending}
+                    onClick={() => setConfirmCancel(false)}
+                  >
+                    Keep
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    isLoading={isRegistrationPending}
+                    onClick={async () => {
+                      try {
+                        await onCancelRegistration(registration.id);
+                        setConfirmCancel(false);
+                      } catch {
+                        // Error toast is handled by mutation.
+                      }
+                    }}
+                  >
+                    Confirm Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : !isAdminPreview && onRegisterInternal ? (
+            discovery.isRegistrationOpen ? (
+              <div className="space-y-3.5">
+                {hackathon.teamParticipation === "Solo" ? (
+                  <div className="rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-xs text-primary flex items-center gap-2">
+                    <User className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                    <span>
+                      <strong>Solo Participation</strong> — Individual entry only (1 member).
+                    </span>
+                  </div>
+                ) : (
+                  <fieldset className="space-y-2">
+                    <legend className="block text-xs font-medium text-primary">
+                      How are you applying?
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors",
+                          registrationMode === "team"
+                            ? "border-accent bg-accent-tint/60 font-semibold text-primary"
+                            : "border-border bg-surface text-secondary-text hover:border-primary/30",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="registrationMode"
+                          value="team"
+                          checked={registrationMode === "team"}
+                          onChange={() => {
+                            setRegistrationMode("team");
+                            setTeamNameError(null);
+                          }}
+                          className="h-3.5 w-3.5 accent-accent"
+                        />
+                        <span>Apply with a Team Name</span>
+                      </label>
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors",
+                          registrationMode === "solo"
+                            ? "border-accent bg-accent-tint/60 font-semibold text-primary"
+                            : "border-border bg-surface text-secondary-text hover:border-primary/30",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="registrationMode"
+                          value="solo"
+                          checked={registrationMode === "solo"}
+                          onChange={() => {
+                            setRegistrationMode("solo");
+                            setTeamName("");
+                            setTeamNameError(null);
+                          }}
+                          className="h-3.5 w-3.5 accent-accent"
+                        />
+                        <span>Solo / Join Team Later</span>
+                      </label>
+                    </div>
+                  </fieldset>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  {hackathon.teamParticipation === "Team" && registrationMode === "team" && (
+                    <div className="min-w-0">
+                      <Input
+                        label="Team Name *"
+                        placeholder="e.g. BioPulse Innovators"
+                        value={teamName}
+                        error={teamNameError ?? undefined}
+                        onChange={(e) => {
+                          setTeamName(e.target.value);
+                          if (teamNameError) setTeamNameError(null);
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div
+                    className={
+                      hackathon.teamParticipation === "Team" && registrationMode === "team"
+                        ? "min-w-0"
+                        : "sm:col-span-2"
+                    }
+                  >
+                    <Select
+                      label={
+                        projectGuides.length > 0
+                          ? "Project Guide *"
+                          : "Project Guide (Optional)"
+                      }
+                      value={selectedGuideId}
+                      disabled={projectGuides.length === 0 || isRegistrationPending}
+                      options={
+                        projectGuides.length > 0
+                          ? [
+                              { value: "", label: "Select a project guide..." },
+                              ...guideOptions,
+                            ]
+                          : [{ value: "", label: "No project guides added yet" }]
+                      }
+                      error={guideValidationError ?? undefined}
+                      onChange={(e) => {
+                        setSelectedGuideId(e.target.value);
+                        if (guideValidationError) setGuideValidationError(null);
+                      }}
+                    />
+                  </div>
+                </div>
+                {hackathon.teamParticipation === "Team" && registrationMode === "team" && (
+                  <label className="flex items-center gap-2 text-xs text-primary cursor-pointer select-none">
+                    <input
+                      id="apply-create-team-squad"
+                      name="createTeamSquad"
+                      type="checkbox"
+                      checked={createTeamSquad}
+                      onChange={(e) => setCreateTeamSquad(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-border accent-accent cursor-pointer"
+                    />
+                    <span>
+                      Also create Team Squad now so I can invite teammates by register number
+                    </span>
+                  </label>
+                )}
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    className="w-full sm:w-auto shrink-0"
+                    isLoading={isRegistrationPending}
+                    onClick={async () => {
+                      if (
+                        hackathon.teamParticipation === "Team" &&
+                        registrationMode === "team" &&
+                        teamName.trim().length < 2
+                      ) {
+                        setTeamNameError("Enter a team name or choose Solo / Join Team Later.");
+                        return;
+                      }
+                      if (projectGuides.length > 0 && !selectedGuideId) {
+                        setGuideValidationError("Please select a project guide before registering.");
+                        return;
+                      }
+                      try {
+                        await onRegisterInternal({
+                          hackathonId: hackathon.id,
+                          teamName:
+                            hackathon.teamParticipation === "Team" &&
+                            registrationMode === "team"
+                              ? teamName.trim()
+                              : undefined,
+                          projectGuideId: selectedGuideId || null,
+                          createTeamSquad:
+                            hackathon.teamParticipation === "Team" &&
+                            registrationMode === "team" &&
+                            createTeamSquad,
+                        });
+                      } catch {
+                        // Error toast is handled by mutation.
+                      }
+                    }}
+                  >
+                    Apply Now
+                  </Button>
+                </div>
+              </div>
+            ) : !discovery.isEligible && studentEligibility ? (
+              <p className="text-xs text-danger leading-relaxed rounded-lg border border-danger/20 bg-danger/5 px-3.5 py-2.5">
+                You are not eligible to apply for this competition based on your department or academic year/semester.
+              </p>
+            ) : discovery.isUpcoming ? (
+              <p className="text-xs text-secondary-text leading-relaxed">
+                Applications open on{" "}
+                <span className="font-medium text-primary">
+                  {formatShortDate(hackathon.registrationStart)}
+                </span>
+                . Bookmark this competition to keep it on your dashboard.
+              </p>
+            ) : (
+              <p className="text-xs text-secondary-text leading-relaxed">
+                Applications are closed for this competition.
+              </p>
+            )
+          ) : (
+            <p className="text-xs text-secondary-text">
+              {isAdminPreview
+                ? "Admin preview mode — student application controls are disabled."
+                : "Sign in as an eligible student to apply."}
+            </p>
+          )}
+        </section>
+
+        {/* 3. Hackathon Overview */}
         <section className="p-5 sm:px-7 sm:py-6 space-y-2.5 bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-mono text-[11px] font-medium uppercase tracking-widest text-accent">
+            <h3 className="font-mono text-[11px] font-medium uppercase tracking-widest text-secondary-text">
               Overview
             </h3>
             <span className="text-xs text-secondary-text">
@@ -303,7 +704,7 @@ export function HackathonDetailsDialog({
           )}
         </section>
 
-        {/* 3. Event Information Grid */}
+        {/* 4. Event Information Grid */}
         <section className="p-5 sm:px-7 sm:py-6 bg-background/60 space-y-4">
           <h3 className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
             Event Information
@@ -393,338 +794,6 @@ export function HackathonDetailsDialog({
                 </p>
               )}
             </div>
-          )}
-        </section>
-
-        {/* 4. Dedicated Registration Section */}
-        <section className="p-5 sm:px-7 sm:py-6 space-y-3 bg-surface">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
-              Registration
-            </h3>
-            {registration && (
-              <span className="text-xs text-secondary-text tabular-nums">
-                Recorded {formatShortDate(registration.registeredAt)}
-              </span>
-            )}
-          </div>
-
-          {registration ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-4">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-primary">
-                      Registration Status
-                    </span>
-                    <Badge variant={REGISTRATION_STATUS_VARIANT[registration.registrationStatus]}>
-                      {registration.registrationStatus}
-                    </Badge>
-                  </div>
-                  {registration.teamName && (
-                    <p className="text-xs text-secondary-text">
-                      Team: <span className="font-medium text-primary">{registration.teamName}</span>
-                    </p>
-                  )}
-                  <p className="text-xs text-secondary-text">
-                    Project Guide:{" "}
-                    <span className="font-medium text-primary">
-                      {registration.projectGuide
-                        ? formatProjectGuideOptionLabel(registration.projectGuide)
-                        : "Not selected yet"}
-                    </span>
-                  </p>
-                  {registration.registrationStatus === "waitlisted" && (
-                    <p className="text-xs text-secondary-text">
-                      You are currently on the waitlist for this competition.
-                    </p>
-                  )}
-                </div>
-
-                {registration.registrationStatus !== "cancelled" &&
-                  (registration.registrationStatus === "registered" ||
-                    registration.registrationStatus === "pending" ||
-                    registration.registrationStatus === "waitlisted") &&
-                  onCancelRegistration &&
-                  !confirmCancel && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={isRegistrationPending}
-                      onClick={() => setConfirmCancel(true)}
-                    >
-                      Cancel Registration
-                    </Button>
-                  )}
-              </div>
-
-              {registration.registrationStatus !== "cancelled" && (
-                <div className="rounded-xl border border-accent/25 bg-accent-tint/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-semibold text-primary">
-                      Daily PPT &amp; Project Follow-Up Active
-                    </p>
-                    <p className="text-[11px] text-secondary-text">
-                      Confirm your PPT submission and daily project status in My Tracking.
-                    </p>
-                  </div>
-                  <Link
-                    to="/tracking"
-                    onClick={handleClose}
-                    className={getButtonClassName({ variant: "primary", size: "sm" })}
-                  >
-                    <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    Open My Tracking
-                  </Link>
-                </div>
-              )}
-
-              {registration.registrationStatus !== "cancelled" &&
-                onUpdateProjectGuide && (
-                  <div className="rounded-xl border border-border bg-background/60 p-4 space-y-2">
-                    <Select
-                      label="Project Guide"
-                      value={registration.projectGuideId ?? ""}
-                      disabled={projectGuides.length === 0 || isUpdatingProjectGuide}
-                      options={
-                        projectGuides.length > 0
-                          ? [
-                              { value: "", label: "Select a project guide..." },
-                              ...guideOptions,
-                            ]
-                          : [{ value: "", label: "No project guides added by admin yet" }]
-                      }
-                      helperText={
-                        projectGuides.length > 0
-                          ? "You can select or update your project guide anytime, even after registration."
-                          : "Ask your department admin to add project guides in the Admin Panel."
-                      }
-                      onChange={async (e) => {
-                        const nextGuideId = e.target.value || null;
-                        try {
-                          await onUpdateProjectGuide({
-                            registrationId: registration.id,
-                            projectGuideId: nextGuideId,
-                          });
-                        } catch {
-                          // Error toast is handled by mutation.
-                        }
-                      }}
-                    />
-                  </div>
-                )}
-
-              {registration.registrationStatus === "cancelled" && (
-                <p className="text-xs text-danger">
-                  This registration was cancelled. Cancelled registrations cannot be reactivated by students.
-                </p>
-              )}
-
-              {confirmCancel && onCancelRegistration && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/5 p-3">
-                  <span className="text-xs text-danger font-medium mr-auto">
-                    Confirm cancellation? This cannot be undone.
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={isRegistrationPending}
-                    onClick={() => setConfirmCancel(false)}
-                  >
-                    Keep
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    isLoading={isRegistrationPending}
-                    onClick={async () => {
-                      try {
-                        await onCancelRegistration(registration.id);
-                        setConfirmCancel(false);
-                      } catch {
-                        // Error toast is handled by mutation.
-                      }
-                    }}
-                  >
-                    Confirm Cancel
-                  </Button>
-                </div>
-              )}
-            </div>
-          ) : !isAdminPreview && onRegisterInternal ? (
-            discovery.isRegistrationOpen ? (
-              <div className="space-y-3.5">
-                {hackathon.teamParticipation === "Solo" ? (
-                  <div className="rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-xs text-primary flex items-center gap-2">
-                    <User className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                    <span>
-                      <strong>Solo Participation</strong> — Individual entry only (1 member).
-                    </span>
-                  </div>
-                ) : (
-                  <fieldset className="space-y-2">
-                    <legend className="block text-xs font-medium text-primary">
-                      Participation Entry Type
-                    </legend>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <label
-                        className={cn(
-                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors",
-                          registrationMode === "team"
-                            ? "border-accent bg-accent-tint/60 font-semibold text-primary"
-                            : "border-border bg-surface text-secondary-text hover:border-primary/30",
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="registrationMode"
-                          value="team"
-                          checked={registrationMode === "team"}
-                          onChange={() => {
-                            setRegistrationMode("team");
-                            setTeamNameError(null);
-                          }}
-                          className="h-3.5 w-3.5 accent-accent"
-                        />
-                        <span>Register with Team Name</span>
-                      </label>
-                      <label
-                        className={cn(
-                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors",
-                          registrationMode === "solo"
-                            ? "border-accent bg-accent-tint/60 font-semibold text-primary"
-                            : "border-border bg-surface text-secondary-text hover:border-primary/30",
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="registrationMode"
-                          value="solo"
-                          checked={registrationMode === "solo"}
-                          onChange={() => {
-                            setRegistrationMode("solo");
-                            setTeamName("");
-                            setTeamNameError(null);
-                          }}
-                          className="h-3.5 w-3.5 accent-accent"
-                        />
-                        <span>Solo / Join Team Later</span>
-                      </label>
-                    </div>
-                  </fieldset>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                  {hackathon.teamParticipation === "Team" && registrationMode === "team" && (
-                    <div className="min-w-0">
-                      <Input
-                        label="Team Name *"
-                        placeholder="e.g. BioPulse Innovators"
-                        value={teamName}
-                        error={teamNameError ?? undefined}
-                        onChange={(e) => {
-                          setTeamName(e.target.value);
-                          if (teamNameError) setTeamNameError(null);
-                        }}
-                      />
-                    </div>
-                  )}
-                  <div
-                    className={
-                      hackathon.teamParticipation === "Team" && registrationMode === "team"
-                        ? "min-w-0"
-                        : "sm:col-span-2"
-                    }
-                  >
-                    <Select
-                      label={
-                        projectGuides.length > 0
-                          ? "Project Guide *"
-                          : "Project Guide (Optional)"
-                      }
-                      value={selectedGuideId}
-                      disabled={projectGuides.length === 0 || isRegistrationPending}
-                      options={
-                        projectGuides.length > 0
-                          ? [
-                              { value: "", label: "Select a project guide..." },
-                              ...guideOptions,
-                            ]
-                          : [{ value: "", label: "No project guides added yet" }]
-                      }
-                      error={guideValidationError ?? undefined}
-                      onChange={(e) => {
-                        setSelectedGuideId(e.target.value);
-                        if (guideValidationError) setGuideValidationError(null);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    className="w-full sm:w-auto shrink-0"
-                    isLoading={isRegistrationPending}
-                    onClick={async () => {
-                      if (
-                        hackathon.teamParticipation === "Team" &&
-                        registrationMode === "team" &&
-                        teamName.trim().length < 2
-                      ) {
-                        setTeamNameError("Enter a team name or choose Solo / Join Team Later.");
-                        return;
-                      }
-                      if (projectGuides.length > 0 && !selectedGuideId) {
-                        setGuideValidationError("Please select a project guide before registering.");
-                        return;
-                      }
-                      try {
-                        await onRegisterInternal({
-                          hackathonId: hackathon.id,
-                          teamName:
-                            hackathon.teamParticipation === "Team" &&
-                            registrationMode === "team"
-                              ? teamName.trim()
-                              : undefined,
-                          projectGuideId: selectedGuideId || null,
-                        });
-                      } catch {
-                        // Error toast is handled by mutation.
-                      }
-                    }}
-                  >
-                    Register on HackHub
-                  </Button>
-                </div>
-              </div>
-            ) : !discovery.isEligible && studentEligibility ? (
-              <p className="text-xs text-danger leading-relaxed rounded-lg border border-danger/20 bg-danger/5 px-3.5 py-2.5">
-                You are not eligible to register for this competition based on your department or academic year/semester.
-              </p>
-            ) : discovery.isUpcoming ? (
-              <p className="text-xs text-secondary-text leading-relaxed">
-                Registration has not opened yet. Check back on{" "}
-                <span className="font-medium text-primary">
-                  {formatShortDate(hackathon.registrationStart)}
-                </span>
-                .
-              </p>
-            ) : (
-              <p className="text-xs text-secondary-text leading-relaxed">
-                Registration is closed for this competition.
-              </p>
-            )
-          ) : (
-            <p className="text-xs text-secondary-text">
-              {isAdminPreview
-                ? "Admin preview mode — student registration controls are disabled."
-                : "Sign in as an eligible student to register."}
-            </p>
           )}
         </section>
 

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, ClipboardCheck, PlusCircle, Trophy, Users } from "lucide-react";
+import { ArrowRight, CalendarCheck, ClipboardCheck, PlusCircle, Trophy, Users } from "lucide-react";
 
 const QUICK_ACTIONS = [
   {
@@ -11,12 +11,20 @@ const QUICK_ACTIONS = [
     iconClass: "border border-[#D6B4AA] bg-accent-tint text-accent",
   },
   {
+    id: "daily-followup",
+    label: "Weekly Follow-Up & PPT Status",
+    description: "Check this week's student project & PPT logs",
+    href: "/admin/participation?tab=followup",
+    icon: CalendarCheck,
+    iconClass: "border border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]",
+  },
+  {
     id: "manage-hackathons",
     label: "Manage Hackathons",
     description: "Update schedules and open status",
     href: "/admin/hackathons",
     icon: Trophy,
-    iconClass: "border border-[#DFC295] bg-[#FBF2E3] text-[#7D4E17]",
+    iconClass: "border border-border bg-muted text-primary",
   },
   {
     id: "view-students",
@@ -29,7 +37,7 @@ const QUICK_ACTIONS = [
   {
     id: "view-participation",
     label: "Participation Reports",
-    description: "Download registered details (.xlsx / .pdf)",
+    description: "Download registered & daily logs (.xlsx / .pdf)",
     href: "/admin/participation",
     icon: ClipboardCheck,
     iconClass: "border border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",

@@ -524,11 +524,13 @@ export function ParticipationExportModal({
                 />
                 <span>
                   <span className="block font-medium text-primary">
-                    Daily Progress &amp; PPT Confirmations
+                    Weekly Progress &amp; PPT Confirmations
                   </span>
                   <span className="text-secondary-text tabular-nums">
                     {builtExport.dailyCheckinCount}{" "}
-                    {builtExport.dailyCheckinCount === 1 ? "check-in" : "check-ins"}
+                    {builtExport.dailyCheckinCount === 1
+                      ? "weekly log"
+                      : "weekly logs"}
                   </span>
                 </span>
               </label>
@@ -562,7 +564,7 @@ export function ParticipationExportModal({
                 ? `${builtExport.teamRowCount} team ${teamGrouping === "grouped" ? "entries" : "rows"}`
                 : null,
               includeDailyCheckins
-                ? `${builtExport.dailyCheckinCount} daily check-ins`
+                ? `${builtExport.dailyCheckinCount} weekly check-ins`
                 : null,
             ]
               .filter(Boolean)

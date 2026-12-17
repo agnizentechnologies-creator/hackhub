@@ -560,8 +560,6 @@ RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
-DECLARE
-  caller_role text;
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id THEN
     RAISE EXCEPTION 'id cannot be modified after profile creation.';
@@ -579,15 +577,7 @@ BEGIN
     RAISE EXCEPTION 'department cannot be modified after profile creation.';
   END IF;
 
-  caller_role := coalesce(auth.role(), '');
-  IF caller_role <> 'service_role'
-     AND CURRENT_USER NOT IN ('postgres', 'supabase_admin') THEN
-    IF NEW.academic_year IS DISTINCT FROM OLD.academic_year
-       OR NEW.semester IS DISTINCT FROM OLD.semester THEN
-      RAISE EXCEPTION 'academic_year and semester cannot be self-modified; contact your department administrator for academic progression.';
-    END IF;
-  END IF;
-
+  NEW.full_name := pg_catalog.btrim(NEW.full_name);
   RETURN NEW;
 END;
 $$;
@@ -985,9 +975,8 @@ BEGIN
     IF NEW.registered_at IS DISTINCT FROM OLD.registered_at THEN
       RAISE EXCEPTION 'registrations.registered_at is immutable.';
     END IF;
-    IF NEW.team_name IS DISTINCT FROM OLD.team_name THEN
-      RAISE EXCEPTION 'registrations.team_name cannot be modified after registration.';
-    END IF;
+
+    NEW.team_name := nullif(pg_catalog.btrim(coalesce(NEW.team_name, '')), '');
 
     IF NEW.project_guide_id IS DISTINCT FROM OLD.project_guide_id
        AND NEW.project_guide_id IS NOT NULL THEN
@@ -1039,22 +1028,36 @@ BEGIN
                 AND NEW.registration_status NOT IN ('registered', 'waitlisted') THEN
             RAISE EXCEPTION 'Invalid registration status transition from % to %.',
               OLD.registration_status, NEW.registration_status;
-          ELSIF OLD.registration_status = 'completed' THEN
-            RAISE EXCEPTION 'Completed registrations are terminal and cannot transition to %.',
-              NEW.registration_status;
+          ELSIF OLD.registration_status = 'completed'
+                AND NEW.registration_status NOT IN ('registered', 'cancelled') THEN
+            RAISE EXCEPTION 'Invalid registration status transition from % to %.',
+              OLD.registration_status, NEW.registration_status;
           END IF;
         END IF;
       ELSE
         IF OLD.student_id IS DISTINCT FROM v_uid THEN
           RAISE EXCEPTION 'You do not have permission to update this registration.';
         END IF;
-        IF NEW.registration_status IS DISTINCT FROM OLD.registration_status THEN
+        IF OLD.registration_status = 'cancelled' AND NEW.registration_status = 'registered' THEN
+          SELECT * INTO v_hackathon FROM public.hackathons WHERE id = OLD.hackathon_id;
+          IF NOT FOUND OR v_hackathon.status <> 'published' THEN
+            RAISE EXCEPTION 'This competition is no longer open to reactivate your registration.';
+          END IF;
+          IF v_hackathon.registration_deadline = (date_trunc('day', v_hackathon.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+            v_deadline_end_utc := v_hackathon.registration_deadline + interval '1 day';
+          ELSE
+            v_deadline_end_utc := v_hackathon.registration_deadline;
+          END IF;
+          IF v_now >= v_deadline_end_utc THEN
+            RAISE EXCEPTION 'The registration deadline has passed; ask your department admin to restore your registration.';
+          END IF;
+        ELSIF NEW.registration_status IS DISTINCT FROM OLD.registration_status THEN
           IF OLD.registration_status NOT IN ('registered', 'pending', 'waitlisted')
              OR NEW.registration_status <> 'cancelled' THEN
-            RAISE EXCEPTION 'Students may only cancel an active registration.';
+            RAISE EXCEPTION 'Students may cancel an active registration or reactivate a cancelled one while open.';
           END IF;
         ELSIF OLD.registration_status = 'cancelled' THEN
-          RAISE EXCEPTION 'Cancelled registrations cannot be modified.';
+          RAISE EXCEPTION 'Reactivate your cancelled registration first to modify details.';
         END IF;
       END IF;
     END IF;
@@ -1552,17 +1555,17 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Hackathon not found.';
   END IF;
-  IF v_hackathon.status <> 'published' THEN
-    RAISE EXCEPTION 'Teams can only be created for published hackathons.';
+  IF v_hackathon.status NOT IN ('published', 'registration_closed') THEN
+    RAISE EXCEPTION 'Teams can only be created for active hackathons.';
   END IF;
 
-  IF v_hackathon.registration_deadline = (date_trunc('day', v_hackathon.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
-    v_deadline_end_utc := v_hackathon.registration_deadline + interval '1 day';
+  IF v_hackathon.event_end_date = (date_trunc('day', v_hackathon.event_end_date AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+    v_deadline_end_utc := v_hackathon.event_end_date + interval '1 day';
   ELSE
-    v_deadline_end_utc := v_hackathon.registration_deadline;
+    v_deadline_end_utc := v_hackathon.event_end_date;
   END IF;
   IF v_now >= v_deadline_end_utc THEN
-    RAISE EXCEPTION 'Registration deadline has passed; new teams can no longer be created.';
+    RAISE EXCEPTION 'This hackathon has ended; new teams can no longer be created.';
   END IF;
 
   IF v_hackathon.max_team_size < 2 THEN
@@ -1645,17 +1648,17 @@ BEGIN
   END IF;
 
   SELECT * INTO v_hackathon FROM public.hackathons WHERE id = v_team.hackathon_id;
-  IF NOT FOUND OR v_hackathon.status <> 'published' THEN
+  IF NOT FOUND OR v_hackathon.status NOT IN ('published', 'registration_closed') THEN
     RAISE EXCEPTION 'Hackathon is no longer open for team changes.';
   END IF;
 
-  IF v_hackathon.registration_deadline = (date_trunc('day', v_hackathon.registration_deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
-    v_deadline_end_utc := v_hackathon.registration_deadline + interval '1 day';
+  IF v_hackathon.event_end_date = (date_trunc('day', v_hackathon.event_end_date AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') THEN
+    v_deadline_end_utc := v_hackathon.event_end_date + interval '1 day';
   ELSE
-    v_deadline_end_utc := v_hackathon.registration_deadline;
+    v_deadline_end_utc := v_hackathon.event_end_date;
   END IF;
   IF v_now >= v_deadline_end_utc THEN
-    RAISE EXCEPTION 'Registration deadline has passed; invitations are closed.';
+    RAISE EXCEPTION 'This hackathon has ended; invitations are closed.';
   END IF;
 
   SELECT count(*) INTO v_total_roster_count
@@ -1764,8 +1767,8 @@ BEGIN
   END IF;
 
   SELECT * INTO v_hackathon FROM public.hackathons WHERE id = v_team.hackathon_id;
-  IF NOT FOUND OR v_hackathon.status <> 'published' THEN
-    RAISE EXCEPTION 'This hackathon is no longer open.';
+  IF NOT FOUND OR v_hackathon.status NOT IN ('published', 'registration_closed') THEN
+    RAISE EXCEPTION 'This hackathon is no longer open for team updates.';
   END IF;
 
   IF EXISTS (
@@ -2042,6 +2045,10 @@ DECLARE
   v_start_date date;
   v_end_date date;
   v_max_today date;
+  v_week_start date;
+  v_start_week date;
+  v_end_week date;
+  v_current_week date;
   v_id uuid;
 BEGIN
   IF v_uid IS NULL THEN
@@ -2049,7 +2056,7 @@ BEGIN
   END IF;
 
   IF p_checkin_date IS NULL THEN
-    RAISE EXCEPTION 'Check-in date is required.';
+    RAISE EXCEPTION 'Check-in week date is required.';
   END IF;
 
   IF v_ppt NOT IN ('submitted', 'in_progress', 'not_submitted') THEN
@@ -2092,7 +2099,7 @@ BEGIN
   END IF;
 
   IF v_hackathon.status NOT IN ('published', 'registration_closed', 'completed') THEN
-    RAISE EXCEPTION 'Daily check-ins are only available for active or completed hackathons.';
+    RAISE EXCEPTION 'Weekly check-ins are only available for active or completed hackathons.';
   END IF;
 
   SELECT t.id INTO v_team_id
@@ -2123,7 +2130,7 @@ BEGIN
   END IF;
 
   IF v_reg.id IS NULL THEN
-    RAISE EXCEPTION 'An active registration is required before submitting daily progress check-ins.';
+    RAISE EXCEPTION 'An active registration is required before submitting weekly progress check-ins.';
   END IF;
 
   v_start_date := LEAST(
@@ -2131,22 +2138,27 @@ BEGIN
     (v_reg.registered_at AT TIME ZONE 'Asia/Kolkata')::date,
     (v_hackathon.event_start_date AT TIME ZONE 'UTC')::date
   );
-  v_end_date := (v_hackathon.event_end_date AT TIME ZONE 'UTC')::date;
+  v_end_date := (v_hackathon.event_end_date AT TIME ZONE 'UTC')::date + 7;
   v_max_today := GREATEST(
     (timezone('Asia/Kolkata', now()))::date,
     (timezone('UTC', now()))::date
   );
 
-  IF p_checkin_date > v_max_today THEN
-    RAISE EXCEPTION 'Daily check-ins cannot be logged for future dates.';
+  v_week_start := date_trunc('week', p_checkin_date::timestamp)::date;
+  v_start_week := date_trunc('week', v_start_date::timestamp)::date;
+  v_end_week := date_trunc('week', v_end_date::timestamp)::date;
+  v_current_week := date_trunc('week', v_max_today::timestamp)::date;
+
+  IF v_week_start > v_current_week THEN
+    RAISE EXCEPTION 'Weekly check-ins cannot be logged for future weeks.';
   END IF;
 
-  IF p_checkin_date < v_start_date THEN
-    RAISE EXCEPTION 'Daily check-ins open starting %.', v_start_date;
+  IF v_week_start < v_start_week THEN
+    RAISE EXCEPTION 'Weekly check-ins open starting the week of %.', v_start_week;
   END IF;
 
-  IF p_checkin_date > v_end_date THEN
-    RAISE EXCEPTION 'This hackathon ended on %.', v_end_date;
+  IF v_week_start > v_end_week THEN
+    RAISE EXCEPTION 'Weekly check-ins closed after the event end window (%).', v_end_date;
   END IF;
 
   IF v_team_id IS NOT NULL THEN
@@ -2169,7 +2181,7 @@ BEGIN
       v_uid,
       v_uid,
       v_hackathon.department,
-      p_checkin_date,
+      v_week_start,
       v_ppt,
       v_stage,
       v_statement
@@ -2203,7 +2215,7 @@ BEGIN
       v_uid,
       v_uid,
       v_hackathon.department,
-      p_checkin_date,
+      v_week_start,
       v_ppt,
       v_stage,
       v_statement
@@ -2226,6 +2238,39 @@ $$;
 REVOKE ALL ON FUNCTION public.upsert_daily_checkin(uuid, date, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.upsert_daily_checkin(uuid, date, text, text, text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.upsert_daily_checkin(uuid, date, text, text, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_daily_checkin(p_checkin_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_row public.daily_checkins%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  SELECT * INTO v_row FROM public.daily_checkins WHERE id = p_checkin_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  IF v_row.solo_student_id = v_uid
+     OR (v_row.team_id IS NOT NULL AND public.is_accepted_team_member(v_row.team_id)) THEN
+    DELETE FROM public.daily_checkins WHERE id = p_checkin_id;
+    RETURN;
+  END IF;
+
+  RAISE EXCEPTION 'You do not have permission to delete this check-in.';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_daily_checkin(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.delete_daily_checkin(uuid) FROM anon;
+GRANT EXECUTE ON FUNCTION public.delete_daily_checkin(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_my_daily_checkins()
 RETURNS TABLE (
@@ -2795,7 +2840,7 @@ CREATE POLICY "Students can update own non-cancelled registration"
   ON public.registrations FOR UPDATE TO authenticated
   USING (
     student_id = auth.uid()
-    AND registration_status <> 'cancelled'
+    AND registration_status IN ('registered', 'pending', 'waitlisted', 'cancelled')
   )
   WITH CHECK (
     student_id = auth.uid()

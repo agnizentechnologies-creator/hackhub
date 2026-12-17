@@ -9,10 +9,10 @@ import {
   CheckCircle2,
   ClipboardList,
   Compass,
-  Download,
   GraduationCap,
   Layers,
   Pencil,
+  Plus,
   RefreshCw,
   Search,
   User,
@@ -21,11 +21,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button, getButtonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/shared/toast";
 import { cn, formatShortDate } from "@/lib/utils";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
 import { HackathonCard } from "@/features/hackathons/components/hackathon-card";
 import { HackathonDetailsDialog } from "@/features/hackathons/components/hackathon-details-dialog";
+import { getHackathonDiscoveryState } from "@/features/hackathons/repository";
 import {
   COMPETITION_CATEGORIES,
   type Hackathon,
@@ -47,7 +47,6 @@ import {
   getLocalTodayIsoDate,
 } from "@/features/tracking/utils";
 import { StudentProfileSetup } from "./components/student-profile-setup";
-import { StudentRegistrationExportModal } from "./components/student-registration-export-modal";
 import { useStudentActivity } from "./use-student-activity";
 
 /**
@@ -59,7 +58,6 @@ export function StudentDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { toast } = useToast();
   const {
     user,
     profile,
@@ -109,7 +107,6 @@ export function StudentDashboard() {
 
   const [quickSearch, setQuickSearch] = React.useState("");
   const [selectedHackathon, setSelectedHackathon] = React.useState<Hackathon | null>(null);
-  const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
 
   const todayIso = getLocalTodayIsoDate();
   const soloCount = React.useMemo(
@@ -477,37 +474,72 @@ export function StudentDashboard() {
               </div>
             ) : savedHackathonsList.length > 0 ? (
               <ul className="divide-y divide-dashed divide-border">
-                {savedHackathonsList.map((item) => (
-                  <li key={item.id} className="p-4 space-y-2.5">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-semibold text-primary truncate">
-                        {item.title}
-                      </p>
-                      <p className="font-mono text-[11px] text-secondary-text">
-                        Due {formatShortDate(item.registrationDeadline)} · {item.mode}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isPendingFor(item.id)}
-                        onClick={() => toggleSave(item.id, true)}
-                      >
-                        Remove
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setSelectedHackathon(item)}
-                      >
-                        Details
-                      </Button>
-                    </div>
-                  </li>
-                ))}
+                {savedHackathonsList.map((item) => {
+                  const itemDiscovery = getHackathonDiscoveryState(item, {
+                    departmentId: profile.departmentId,
+                    academicYear: profile.academicYear,
+                    semester: profile.semester,
+                  });
+                  const existingReg = registrationsByHackathonId.get(item.id) ?? null;
+                  const isRegisteredActive =
+                    Boolean(existingReg) && existingReg?.registrationStatus !== "cancelled";
+                  return (
+                    <li key={item.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm font-semibold text-primary truncate">
+                            {item.title}
+                          </p>
+                          <p className="font-mono text-[11px] text-secondary-text">
+                            Due {formatShortDate(item.registrationDeadline)} · {item.mode}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={
+                            isRegisteredActive
+                              ? "success"
+                              : itemDiscovery.state === "closing_soon"
+                                ? "warning"
+                                : itemDiscovery.isRegistrationOpen
+                                  ? "primary"
+                                  : "default"
+                          }
+                        >
+                          {isRegisteredActive ? "Applied" : itemDiscovery.label}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isPendingFor(item.id)}
+                          onClick={() => toggleSave(item.id, true)}
+                        >
+                          Remove
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={
+                            itemDiscovery.isRegistrationOpen && !isRegisteredActive
+                              ? "primary"
+                              : "secondary"
+                          }
+                          size="sm"
+                          onClick={() => setSelectedHackathon(item)}
+                        >
+                          {isRegisteredActive
+                            ? "Manage"
+                            : itemDiscovery.isRegistrationOpen
+                              ? existingReg?.registrationStatus === "cancelled"
+                                ? "Re-apply"
+                                : "Apply Now"
+                              : "Details"}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="p-4">
@@ -714,17 +746,13 @@ export function StudentDashboard() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {registrations.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setIsExportModalOpen(true)}
-                  >
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    Participation Report
-                  </Button>
-                )}
+                <Link
+                  to="/tracking?tab=team&createTeam=1"
+                  className={getButtonClassName({ variant: "secondary", size: "sm" })}
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Create Team
+                </Link>
                 <Link
                   to="/tracking"
                   className={getButtonClassName({ variant: "primary", size: "sm" })}
@@ -767,13 +795,13 @@ export function StudentDashboard() {
                   <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
                     <span>
                       <strong>{pendingTodayCount}</strong> active{" "}
-                      {pendingTodayCount === 1 ? "competition needs" : "competitions need"} today&apos;s PPT confirmation &amp; project status check-in.
+                      {pendingTodayCount === 1 ? "competition needs" : "competitions need"} this week&apos;s PPT confirmation &amp; project status check-in.
                     </span>
                     <Link
                       to="/tracking"
                       className="font-semibold text-accent hover:underline"
                     >
-                      Submit Check-In →
+                      Update This Week →
                     </Link>
                   </div>
                 )}
@@ -810,7 +838,7 @@ export function StudentDashboard() {
                   </Link>
 
                   <Link
-                    to="/tracking?tab=teams"
+                    to="/tracking?tab=team"
                     className="rounded-lg border border-border bg-background/60 p-3.5 hover:border-accent/50 transition-colors space-y-1"
                   >
                     <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
@@ -867,22 +895,6 @@ export function StudentDashboard() {
           cancelMutation.mutateAsync(registrationId)
         }
         onClose={() => setSelectedHackathon(null)}
-      />
-
-      <StudentRegistrationExportModal
-        open={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        student={profile}
-        registrations={registrations}
-        teams={myTeams}
-        dailyCheckins={dailyCheckins}
-        onExported={({ registrationCount, filename }) => {
-          toast({
-            variant: "success",
-            title: `Downloaded ${filename}`,
-            description: `${registrationCount} registration entries exported.`,
-          });
-        }}
       />
     </section>
   );

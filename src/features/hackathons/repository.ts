@@ -1216,53 +1216,121 @@ export async function registerStudentForHackathon(input: {
   hackathonId: string;
   teamName?: string;
   projectGuideId?: string | null;
+  createTeamSquad?: boolean;
 }): Promise<HackathonRegistrationRecord> {
   const studentId = await requireAuthenticatedStudentId();
   const cleanGuideId = input.projectGuideId?.trim() || null;
+  const cleanTeamName = input.teamName?.trim() || null;
 
-  const insertPayload: Record<string, unknown> = {
-    student_id: studentId,
-    hackathon_id: input.hackathonId,
-    team_name: input.teamName?.trim() || null,
+  // Liberal recovery: if student previously cancelled this hackathon, reactivate their row seamlessly.
+  const { data: existing } = await supabase
+    .from("registrations")
+    .select("id, registration_status")
+    .eq("student_id", studentId)
+    .eq("hackathon_id", input.hackathonId)
+    .maybeSingle();
+
+  let registered: HackathonRegistrationRecord;
+
+  if (existing && existing.registration_status === "cancelled") {
+    registered = await reactivateStudentRegistration({
+      registrationId: existing.id,
+      teamName: cleanTeamName ?? undefined,
+      projectGuideId: cleanGuideId,
+    });
+  } else {
+    const insertPayload: Record<string, unknown> = {
+      student_id: studentId,
+      hackathon_id: input.hackathonId,
+      team_name: cleanTeamName,
+    };
+    if (cleanGuideId) {
+      insertPayload.project_guide_id = cleanGuideId;
+    }
+
+    const { data, error } = await supabase
+      .from("registrations")
+      .insert(insertPayload)
+      .select(REGISTRATION_SELECT_COLUMNS)
+      .single();
+
+    if (error && !cleanGuideId && isMissingProjectGuideSchemaError(error)) {
+      const legacy = await supabase
+        .from("registrations")
+        .insert({
+          student_id: studentId,
+          hackathon_id: input.hackathonId,
+          team_name: cleanTeamName,
+        })
+        .select(LEGACY_REGISTRATION_SELECT_COLUMNS)
+        .single();
+      if (legacy.error) {
+        logDevSupabaseError("registerStudentForHackathonLegacy", legacy.error);
+        throw new Error(
+          formatStudentActionError(legacy.error, "Unable to complete registration."),
+        );
+      }
+      registered = mapRegistrationRow(legacy.data as unknown as RegistrationRow);
+    } else if (error) {
+      logDevSupabaseError("registerStudentForHackathon", error);
+      if (isMissingProjectGuideSchemaError(error)) {
+        throw new Error(
+          "Project Guide database update is pending. Ask your admin to run HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor.",
+        );
+      }
+      throw new Error(
+        formatStudentActionError(error, "Unable to complete registration."),
+      );
+    } else {
+      registered = mapRegistrationRow(data as unknown as RegistrationRow);
+    }
+  }
+
+  if (input.createTeamSquad && cleanTeamName && cleanTeamName.length >= 2) {
+    try {
+      await supabase.rpc("create_hackathon_team", {
+        p_hackathon_id: input.hackathonId,
+        p_team_name: cleanTeamName,
+      });
+    } catch {
+      // Non-blocking: student can also create/join team from My Tracking -> Teams & Squads.
+    }
+  }
+
+  return registered;
+}
+
+/**
+ * Restores an accidentally cancelled registration while the hackathon is open.
+ */
+export async function reactivateStudentRegistration(input: {
+  registrationId: string;
+  teamName?: string;
+  projectGuideId?: string | null;
+}): Promise<HackathonRegistrationRecord> {
+  const studentId = await requireAuthenticatedStudentId();
+  const updatePayload: Record<string, unknown> = {
+    registration_status: "registered",
   };
-  if (cleanGuideId) {
-    insertPayload.project_guide_id = cleanGuideId;
+  if (input.teamName !== undefined) {
+    updatePayload.team_name = input.teamName.trim() || null;
+  }
+  if (input.projectGuideId !== undefined) {
+    updatePayload.project_guide_id = input.projectGuideId?.trim() || null;
   }
 
   const { data, error } = await supabase
     .from("registrations")
-    .insert(insertPayload)
+    .update(updatePayload)
+    .eq("id", input.registrationId)
+    .eq("student_id", studentId)
     .select(REGISTRATION_SELECT_COLUMNS)
     .single();
 
-  if (error && !cleanGuideId && isMissingProjectGuideSchemaError(error)) {
-    const legacy = await supabase
-      .from("registrations")
-      .insert({
-        student_id: studentId,
-        hackathon_id: input.hackathonId,
-        team_name: input.teamName?.trim() || null,
-      })
-      .select(LEGACY_REGISTRATION_SELECT_COLUMNS)
-      .single();
-    if (legacy.error) {
-      logDevSupabaseError("registerStudentForHackathonLegacy", legacy.error);
-      throw new Error(
-        formatStudentActionError(legacy.error, "Unable to complete registration."),
-      );
-    }
-    return mapRegistrationRow(legacy.data as unknown as RegistrationRow);
-  }
-
   if (error) {
-    logDevSupabaseError("registerStudentForHackathon", error);
-    if (isMissingProjectGuideSchemaError(error)) {
-      throw new Error(
-        "Project Guide database update is pending. Ask your admin to run HACKHUB_SECURITY_AND_SCHEMA_FIX.sql in Supabase SQL Editor.",
-      );
-    }
+    logDevSupabaseError("reactivateStudentRegistration", error);
     throw new Error(
-      formatStudentActionError(error, "Unable to complete registration."),
+      formatStudentActionError(error, "Unable to restore your cancelled registration."),
     );
   }
 

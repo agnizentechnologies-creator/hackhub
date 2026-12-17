@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CalendarCheck,
@@ -109,9 +110,23 @@ export function AdminParticipationPage() {
   const { createGuideMutation, deleteGuideMutation } =
     useAdminProjectGuideMutations();
 
-  const [activeTab, setActiveTab] = React.useState<
-    "registrations" | "followup" | "teams" | "guides"
-  >("registrations");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const activeTab: "registrations" | "followup" | "teams" | "guides" =
+    rawTab === "followup" || rawTab === "teams" || rawTab === "guides"
+      ? rawTab
+      : "registrations";
+  const setActiveTab = (
+    nextTab: "registrations" | "followup" | "teams" | "guides",
+  ) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === "registrations") {
+      next.delete("tab");
+    } else {
+      next.set("tab", nextTab);
+    }
+    setSearchParams(next, { replace: true });
+  };
   const [guideFullName, setGuideFullName] = React.useState("");
   const [guideDesignation, setGuideDesignation] = React.useState("");
   const [guideEmail, setGuideEmail] = React.useState("");
@@ -411,7 +426,7 @@ export function AdminParticipationPage() {
             }`}
           >
             <CalendarCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            Daily Follow-Up ({dailyCheckins.length})
+            Weekly Follow-Up ({dailyCheckins.length})
           </button>
           <button
             type="button"
@@ -845,6 +860,36 @@ export function AdminParticipationPage() {
                                   }
                                 >
                                   Approve
+                                </Button>
+                              ) : reg.registrationStatus === "cancelled" ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={statusMutation.isPending}
+                                  onClick={() =>
+                                    statusMutation.mutate({
+                                      registrationId: reg.id,
+                                      status: "registered",
+                                    })
+                                  }
+                                >
+                                  Restore
+                                </Button>
+                              ) : reg.registrationStatus === "completed" ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={statusMutation.isPending}
+                                  onClick={() =>
+                                    statusMutation.mutate({
+                                      registrationId: reg.id,
+                                      status: "registered",
+                                    })
+                                  }
+                                >
+                                  Reopen
                                 </Button>
                               ) : (
                                 <span className="text-secondary-text">—</span>

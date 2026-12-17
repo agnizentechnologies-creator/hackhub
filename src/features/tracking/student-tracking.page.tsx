@@ -3,11 +3,13 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CalendarCheck,
+  Check,
   CheckCircle2,
   Compass,
-  Download,
   FileText,
+  Plus,
   RefreshCw,
+  RotateCcw,
   User,
   Users,
 } from "lucide-react";
@@ -15,11 +17,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/shared/toast";
 import { cn, formatShortDate } from "@/lib/utils";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
-import { StudentRegistrationExportModal } from "@/features/dashboard/components/student-registration-export-modal";
 import { HackathonDetailsDialog } from "@/features/hackathons/components/hackathon-details-dialog";
 import { getRegisteredHackathonByIdForStudent } from "@/features/hackathons/repository";
 import {
@@ -42,10 +44,18 @@ import type { ColorVariant } from "@/types";
 import { DailyCheckinModal } from "./components/daily-checkin-modal";
 import {
   PPT_STATUS_BADGE_VARIANT,
+  PPT_STATUS_OPTIONS,
   PROJECT_STAGE_BADGE_VARIANT,
+  PROJECT_STAGE_OPTIONS,
   type DailyCheckinRecord,
+  type PptStatus,
+  type ProjectStage,
 } from "./types";
-import { useMyDailyCheckins, useUpsertDailyCheckinMutation } from "./use-tracking";
+import {
+  useDeleteDailyCheckinMutation,
+  useMyDailyCheckins,
+  useUpsertDailyCheckinMutation,
+} from "./use-tracking";
 import {
   classifyStudentRegistration,
   findCheckinForRegistration,
@@ -53,10 +63,11 @@ import {
   formatProjectStageLabel,
   getFollowUpDateBounds,
   getLocalTodayIsoDate,
+  getWeekStartIso,
   listCheckinsForRegistration,
 } from "./utils";
 
-type TrackingTab = "daily" | "solo" | "team" | "teams";
+type TrackingTab = "weekly" | "solo" | "team";
 
 const REGISTRATION_STATUS_VARIANT: Record<RegistrationStatus, ColorVariant> = {
   registered: "success",
@@ -67,11 +78,236 @@ const REGISTRATION_STATUS_VARIANT: Record<RegistrationStatus, ColorVariant> = {
 };
 
 const TABS: ReadonlyArray<{ id: TrackingTab; label: string }> = [
-  { id: "daily", label: "Daily Follow-Up" },
-  { id: "solo", label: "Solo Registrations" },
-  { id: "team", label: "Team Registrations" },
-  { id: "teams", label: "Team Formation & Invites" },
+  { id: "weekly", label: "Weekly Tracker" },
+  { id: "solo", label: "Solo Hackathons" },
+  { id: "team", label: "Teams & Squads" },
 ];
+
+interface InlineQuickWeeklyCheckinProps {
+  hackathonId: string;
+  targetWeekStart: string;
+  targetWeekLabel: string;
+  existingLog?: DailyCheckinRecord;
+  latestLog: DailyCheckinRecord | null;
+  isSubmitting: boolean;
+  onSubmit: (input: {
+    hackathonId: string;
+    checkinDate: string;
+    pptStatus: PptStatus;
+    projectStage: ProjectStage | null;
+    writtenStatement: string | null;
+  }) => Promise<unknown>;
+  onOpenCalendar: () => void;
+}
+
+/**
+ * Simple 1-tap weekly check-in bar right inside each hackathon card.
+ */
+function InlineQuickWeeklyCheckinBar({
+  hackathonId,
+  targetWeekStart,
+  targetWeekLabel,
+  existingLog,
+  latestLog,
+  isSubmitting,
+  onSubmit,
+  onOpenCalendar,
+}: InlineQuickWeeklyCheckinProps) {
+  const [pptStatus, setPptStatus] = React.useState<PptStatus>(
+    existingLog?.pptStatus ?? latestLog?.pptStatus ?? "not_submitted",
+  );
+  const [projectStage, setProjectStage] = React.useState<ProjectStage | "">(
+    existingLog?.projectStage ?? latestLog?.projectStage ?? "development",
+  );
+  const [note, setNote] = React.useState(existingLog?.writtenStatement ?? "");
+  const [localError, setLocalError] = React.useState<string | null>(null);
+
+  const syncKey = `${hackathonId}:${targetWeekStart}:${existingLog?.updatedAt ?? "none"}`;
+  const [prevKey, setPrevKey] = React.useState(syncKey);
+  if (syncKey !== prevKey) {
+    setPrevKey(syncKey);
+    setPptStatus(
+      existingLog?.pptStatus ?? latestLog?.pptStatus ?? "not_submitted",
+    );
+    setProjectStage(
+      existingLog?.projectStage ?? latestLog?.projectStage ?? "development",
+    );
+    setNote(existingLog?.writtenStatement ?? "");
+    setLocalError(null);
+  }
+
+  const handleQuickSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    const trimmed = note.trim();
+    if (!projectStage && !trimmed) {
+      setLocalError("Pick a stage or type a short note.");
+      return;
+    }
+    try {
+      await onSubmit({
+        hackathonId,
+        checkinDate: targetWeekStart,
+        pptStatus,
+        projectStage: projectStage || null,
+        writtenStatement: trimmed || null,
+      });
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "Could not save weekly update.");
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleQuickSave}
+      className="rounded-xl border border-border bg-background/70 p-3.5 space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
+          This Week · {targetWeekLabel}
+        </span>
+        <div className="flex items-center gap-2">
+          {existingLog ? (
+            <Badge variant="success">Logged This Week ✓</Badge>
+          ) : (
+            <Badge variant="warning">Update Needed</Badge>
+          )}
+          <button
+            type="button"
+            onClick={onOpenCalendar}
+            className="text-[11px] font-medium text-accent hover:underline cursor-pointer"
+          >
+            Past Weeks / Remove
+          </button>
+        </div>
+      </div>
+
+      {/* 1-tap PPT Confirmation */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-secondary-text mr-1">
+          PPT Submitted?
+        </span>
+        {PPT_STATUS_OPTIONS.map((opt) => {
+          const active = pptStatus === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setPptStatus(opt.value)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                active
+                  ? "border-accent bg-accent text-white"
+                  : "border-border bg-surface text-secondary-text hover:border-primary/40 hover:text-primary",
+              )}
+            >
+              {opt.shortLabel}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Stage + Optional 1-line note + Save */}
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+        <div className="sm:col-span-4">
+          <Select
+            aria-label="Weekly project status"
+            value={projectStage}
+            options={[
+              { value: "", label: "Written note only…" },
+              ...PROJECT_STAGE_OPTIONS,
+            ]}
+            onChange={(e) =>
+              setProjectStage((e.target.value as ProjectStage) || "")
+            }
+            className="h-9 text-xs"
+          />
+        </div>
+        <div className="sm:col-span-6">
+          <Input
+            aria-label="Written weekly update"
+            placeholder="Optional 1-line weekly progress update..."
+            value={note}
+            maxLength={2000}
+            onChange={(e) => setNote(e.target.value)}
+            className="h-9 text-xs"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            className="w-full h-9"
+            isLoading={isSubmitting}
+          >
+            {existingLog ? "Update" : "Save Week"}
+          </Button>
+        </div>
+      </div>
+
+      {localError && (
+        <p className="text-xs text-danger" role="alert">
+          {localError}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/**
+ * Compact 4-step milestone strip so students can track where they stand at a glance.
+ */
+function VisualMilestoneStrip({
+  hasTeamOrSoloReady,
+  hasGuide,
+  pptSubmitted,
+  thisWeekLogged,
+}: {
+  hasTeamOrSoloReady: boolean;
+  hasGuide: boolean;
+  pptSubmitted: boolean;
+  thisWeekLogged: boolean;
+}) {
+  const steps = [
+    { label: "Applied", done: true },
+    { label: hasGuide ? "Team & Guide" : "Guide Pending", done: hasTeamOrSoloReady && hasGuide },
+    { label: pptSubmitted ? "PPT Submitted" : "PPT Status", done: pptSubmitted },
+    { label: thisWeekLogged ? "Week Logged" : "Weekly Update", done: thisWeekLogged },
+  ];
+
+  return (
+    <ol
+      aria-label="Participation progress steps"
+      className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+    >
+      {steps.map((step, index) => (
+        <li
+          key={step.label}
+          className={cn(
+            "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium",
+            step.done
+              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+              : "border-border bg-muted/40 text-secondary-text",
+          )}
+        >
+          <span
+            className={cn(
+              "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-mono",
+              step.done
+                ? "bg-emerald-600 text-white"
+                : "bg-border text-secondary-text",
+            )}
+          >
+            {step.done ? <Check className="w-2.5 h-2.5" aria-hidden="true" /> : index + 1}
+          </span>
+          <span className="truncate">{step.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function StudentTrackingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -81,13 +317,20 @@ export function StudentTrackingPage() {
 
   const rawTab = searchParams.get("tab");
   const activeTab: TrackingTab =
-    rawTab === "solo" || rawTab === "team" || rawTab === "teams"
-      ? rawTab
-      : "daily";
+    rawTab === "solo"
+      ? "solo"
+      : rawTab === "team" || rawTab === "teams"
+        ? "team"
+        : "weekly";
+
+  const wantsAutoCreateTeam = searchParams.get("createTeam") === "1";
+  const preferredTeamHackathonId = searchParams.get("hackathonId") ?? undefined;
 
   const setActiveTab = (tab: TrackingTab) => {
     const next = new URLSearchParams(searchParams);
-    if (tab === "daily") {
+    next.delete("createTeam");
+    next.delete("hackathonId");
+    if (tab === "weekly") {
       next.delete("tab");
     } else {
       next.set("tab", tab);
@@ -95,11 +338,27 @@ export function StudentTrackingPage() {
     setSearchParams(next, { replace: true });
   };
 
+  const openCreateTeamFlow = (hackathonId?: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", "team");
+    next.set("createTeam", "1");
+    if (hackathonId) next.set("hackathonId", hackathonId);
+    else next.delete("hackathonId");
+    setSearchParams(next, { replace: true });
+  };
+
+  const consumeAutoOpenCreate = React.useCallback(() => {
+    if (!searchParams.has("createTeam")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("createTeam");
+    next.delete("hackathonId");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const tabButtonRefs = React.useRef<Record<TrackingTab, HTMLButtonElement | null>>({
-    daily: null,
+    weekly: null,
     solo: null,
     team: null,
-    teams: null,
   });
 
   const handleTabKeyDown = (
@@ -141,18 +400,22 @@ export function StudentTrackingPage() {
     refetch: refetchCheckins,
   } = useMyDailyCheckins(enabled);
   const upsertCheckinMutation = useUpsertDailyCheckinMutation();
+  const deleteCheckinMutation = useDeleteDailyCheckinMutation();
 
   const { savedIds } = useStudentSavedHackathons();
   const { toggleSave, isPendingFor } = useToggleSavedHackathonMutation();
   const { data: projectGuides = [] } = useStudentProjectGuides();
-  const { registerMutation, cancelMutation, updateProjectGuideMutation } =
-    useStudentRegistrationMutations();
+  const {
+    registerMutation,
+    cancelMutation,
+    reactivateMutation,
+    updateProjectGuideMutation,
+  } = useStudentRegistrationMutations();
 
-  const [dailyFilter, setDailyFilter] = React.useState<"active" | "all">("active");
+  const [weeklyFilter, setWeeklyFilter] = React.useState<"active" | "all">("active");
   const [selectedHackathon, setSelectedHackathon] = React.useState<Hackathon | null>(
     null,
   );
-  const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
   const [updatingGuideRegId, setUpdatingGuideRegId] = React.useState<string | null>(
     null,
   );
@@ -197,12 +460,12 @@ export function StudentTrackingPage() {
             classification.team?.id ?? null,
           )
         : [];
-      const todayLog = studentId
+      const thisWeekLog = studentId
         ? findCheckinForRegistration(
             dailyCheckins,
             reg,
             classification.team?.id ?? null,
-            todayIso,
+            bounds.maxWeekStart,
           )
         : undefined;
       const latestLog = logs[0] ?? null;
@@ -212,7 +475,7 @@ export function StudentTrackingPage() {
         ...classification,
         bounds,
         logs,
-        todayLog,
+        thisWeekLog,
         latestLog,
       };
     });
@@ -232,22 +495,22 @@ export function StudentTrackingPage() {
     const nonCancelled = classifiedRegistrations.filter(
       (item) => item.reg.registrationStatus !== "cancelled",
     );
-    if (dailyFilter === "active") {
+    if (weeklyFilter === "active") {
       return nonCancelled.filter(
         (item) =>
-          !item.bounds.hasEnded && item.reg.registrationStatus !== "completed",
+          item.bounds.canLogThisWeek && item.reg.registrationStatus !== "completed",
       );
     }
     return nonCancelled;
-  }, [classifiedRegistrations, dailyFilter]);
+  }, [classifiedRegistrations, weeklyFilter]);
 
-  const activeWindowPendingToday = React.useMemo(
+  const activeWindowPendingThisWeek = React.useMemo(
     () =>
       classifiedRegistrations.filter(
         (item) =>
           item.reg.registrationStatus === "registered" &&
-          item.bounds.canLogToday &&
-          !item.todayLog,
+          item.bounds.canLogThisWeek &&
+          !item.thisWeekLog,
       ),
     [classifiedRegistrations],
   );
@@ -256,7 +519,8 @@ export function StudentTrackingPage() {
     () =>
       classifiedRegistrations.filter(
         (item) =>
-          item.reg.registrationStatus === "registered" && item.bounds.canLogToday,
+          item.reg.registrationStatus === "registered" &&
+          item.bounds.canLogThisWeek,
       ).length,
     [classifiedRegistrations],
   );
@@ -335,7 +599,7 @@ export function StudentTrackingPage() {
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-accent">
-              Participation &amp; Daily Follow-Up
+              Simple Weekly Progress &amp; Squad Tracker
             </span>
             {profile.studentUid && (
               <span className="rounded border border-[#D6B4AA] bg-accent-tint px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
@@ -344,28 +608,27 @@ export function StudentTrackingPage() {
             )}
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-medium text-primary tracking-[-0.02em] leading-tight">
-            My Tracking &amp; Registrations
+            My Tracking
           </h1>
           <p className="text-xs sm:text-sm text-secondary-text max-w-2xl">
-            Manage Solo and Team entries separately, submit daily PPT &amp; project status check-ins from registration through event completion, and download filtered participation reports.
+            Update PPT and project progress once a week, manage Solo or Team entries cleanly, and create squads in one click.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             type="button"
-            variant="primary"
+            variant="secondary"
             size="sm"
-            disabled={registrations.length === 0}
-            onClick={() => setIsExportModalOpen(true)}
+            onClick={() => openCreateTeamFlow()}
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Participation Report
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            Create Team
           </Button>
           <Link to="/hackathons">
-            <Button type="button" variant="secondary" size="sm">
+            <Button type="button" variant="primary" size="sm">
               <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-              Explore
+              Apply to Hackathons
             </Button>
           </Link>
         </div>
@@ -376,7 +639,7 @@ export function StudentTrackingPage() {
         <div className="rounded-lg border border-border bg-surface p-4 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] flex items-center justify-between gap-3">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-secondary-text">
-              Active Follow-Ups
+              Active Hackathons
             </p>
             <p className="mt-1 font-serif text-2xl font-medium text-primary tabular-nums">
               {activeWindowTotal}
@@ -390,20 +653,20 @@ export function StudentTrackingPage() {
         <div className="rounded-lg border border-border bg-surface p-4 shadow-[2px_2px_0px_0px_rgba(35,31,32,0.06)] flex items-center justify-between gap-3">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-secondary-text">
-              Today&apos;s Check-In
+              This Week
             </p>
             <p className="mt-1 font-serif text-2xl font-medium text-primary tabular-nums">
               {activeWindowTotal === 0
                 ? "—"
-                : activeWindowPendingToday.length === 0
+                : activeWindowPendingThisWeek.length === 0
                   ? "All Done"
-                  : `${activeWindowPendingToday.length} Pending`}
+                  : `${activeWindowPendingThisWeek.length} Pending`}
             </p>
           </div>
           <span
             className={cn(
               "inline-flex h-10 w-10 items-center justify-center rounded-md border",
-              activeWindowPendingToday.length > 0
+              activeWindowPendingThisWeek.length > 0
                 ? "border-amber-300 bg-amber-50 text-amber-700"
                 : "border-[#A9CBB2] bg-[#EAF3EC] text-[#224B2D]",
             )}
@@ -441,41 +704,7 @@ export function StudentTrackingPage() {
         </div>
       </div>
 
-      {/* Pending Today Attention Prompt */}
-      {activeWindowPendingToday.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="text-xs font-semibold text-amber-950 flex items-center gap-1.5">
-              <FileText className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-              Daily PPT &amp; Project Check-In Needed ({formatShortDate(todayIso)})
-            </p>
-            <p className="text-xs text-amber-900">
-              {activeWindowPendingToday.length === 1
-                ? `Please confirm today's PPT and project status for ${activeWindowPendingToday[0].reg.hackathon?.title ?? "your hackathon"}.`
-                : `You have ${activeWindowPendingToday.length} active hackathons awaiting today's PPT confirmation and project status update.`}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            className="shrink-0"
-            onClick={() => {
-              const first = activeWindowPendingToday[0];
-              setCheckinModalTarget({
-                registration: first.reg,
-                teamId: first.team?.id ?? null,
-                teamDisplayName: first.teamDisplayName,
-                initialDate: todayIso,
-              });
-            }}
-          >
-            Update Today&apos;s Status
-          </Button>
-        </div>
-      )}
-
-      {/* Separated Navigation Tabs */}
+      {/* Separated 3-Tab Navigation */}
       <div className="border-b border-border">
         <div
           role="tablist"
@@ -485,13 +714,11 @@ export function StudentTrackingPage() {
           {TABS.map((tab, idx) => {
             const isSelected = activeTab === tab.id;
             const count =
-              tab.id === "daily"
+              tab.id === "weekly"
                 ? followUpEntries.length
                 : tab.id === "solo"
                   ? soloEntries.length
-                  : tab.id === "team"
-                    ? teamEntries.length
-                    : myTeams.length;
+                  : teamEntries.length;
             return (
               <button
                 key={tab.id}
@@ -522,7 +749,7 @@ export function StudentTrackingPage() {
       {/* Tab Panels */}
       {isRegsLoading || isCheckinsLoading ? (
         <Card padding="lg" className="text-center text-xs text-secondary-text">
-          Loading registrations and daily check-ins…
+          Loading your tracking workspace…
         </Card>
       ) : isRegsError ? (
         <Card padding="md" className="border-danger/30 bg-[#FAEDED]">
@@ -554,29 +781,29 @@ export function StudentTrackingPage() {
         </Card>
       ) : (
         <>
-          {/* TAB 1: DAILY FOLLOW-UP */}
+          {/* TAB 1: WEEKLY TRACKER */}
           <div
             role="tabpanel"
-            id="tracking-panel-daily"
-            aria-labelledby="tracking-tab-daily"
-            hidden={activeTab !== "daily"}
-            tabIndex={activeTab === "daily" ? 0 : undefined}
+            id="tracking-panel-weekly"
+            aria-labelledby="tracking-tab-weekly"
+            hidden={activeTab !== "weekly"}
+            tabIndex={activeTab === "weekly" ? 0 : undefined}
           >
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-secondary-text">
-                  Track daily PPT submission confirmations and project updates from registration date until the hackathon end date.
+                  One quick weekly check-in per hackathon from registration through completion.
                 </p>
                 <div className="w-44">
                   <Select
-                    aria-label="Filter follow-up competitions"
-                    value={dailyFilter}
+                    aria-label="Filter tracked competitions"
+                    value={weeklyFilter}
                     options={[
-                      { value: "active", label: "Active competitions" },
+                      { value: "active", label: "Active hackathons" },
                       { value: "all", label: "All (including ended)" },
                     ]}
                     onChange={(e) =>
-                      setDailyFilter(e.target.value as "active" | "all")
+                      setWeeklyFilter(e.target.value as "active" | "all")
                     }
                     className="h-8 text-xs"
                   />
@@ -587,13 +814,13 @@ export function StudentTrackingPage() {
                 <Card padding="none">
                   <EmptyState
                     className="py-10"
-                    icon={CalendarCheck}
+                    icon={FileText}
                     title={
                       registrations.length === 0
-                        ? "No registered hackathons to follow yet."
-                        : "No active hackathons in the follow-up window."
+                        ? "No registered hackathons to track yet."
+                        : "No active hackathons right now."
                     }
-                    description="Once you register for a hackathon on HackHub, daily PPT and project progress check-ins will appear here until the event ends."
+                    description="Apply to a hackathon on HackHub to start weekly PPT & project progress tracking."
                     action={
                       registrations.length === 0 ? (
                         <Link to="/hackathons">
@@ -606,7 +833,7 @@ export function StudentTrackingPage() {
                           type="button"
                           variant="secondary"
                           size="sm"
-                          onClick={() => setDailyFilter("all")}
+                          onClick={() => setWeeklyFilter("all")}
                         >
                           Show Ended Competitions
                         </Button>
@@ -624,16 +851,28 @@ export function StudentTrackingPage() {
                       teamDisplayName,
                       bounds,
                       logs,
-                      todayLog,
+                      thisWeekLog,
                       latestLog,
                     }) => {
-                      const logsByDate = new Map(logs.map((l) => [l.checkinDate, l]));
-                      const recentDays = [...bounds.loggableDates].slice(-10);
+                      const logsByWeek = new Map<string, DailyCheckinRecord>();
+                      for (const l of logs) {
+                        logsByWeek.set(getWeekStartIso(l.checkinDate), l);
+                      }
+                      const currentWeekItem =
+                        bounds.loggableWeeks[bounds.loggableWeeks.length - 1] ?? {
+                          weekNumber: 1,
+                          weekStart: bounds.maxWeekStart,
+                          weekEnd: bounds.maxWeekStart,
+                          label: `Week of ${formatShortDate(bounds.maxWeekStart)}`,
+                          shortLabel: formatShortDate(bounds.maxWeekStart),
+                        };
+                      const canCreateTeamHere =
+                        (reg.hackathon?.maxTeamSize ?? 1) >= 2 && !team;
 
                       return (
-                        <Card key={reg.id} padding="md" className="space-y-4">
-                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-border pb-3.5">
-                            <div className="space-y-1.5 min-w-0">
+                        <Card key={reg.id} padding="md" className="space-y-3.5">
+                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 border-b border-border pb-3">
+                            <div className="space-y-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="font-serif text-lg font-medium text-primary">
                                   {reg.hackathon?.title ?? "Competition"}
@@ -647,159 +886,117 @@ export function StudentTrackingPage() {
                                     ? `Team: ${teamDisplayName}`
                                     : "Solo"}
                                 </Badge>
-                                <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
-                                  {reg.registrationStatus}
-                                </Badge>
+                                {latestLog && (
+                                  <Badge variant={PPT_STATUS_BADGE_VARIANT[latestLog.pptStatus]}>
+                                    {formatPptStatusLabel(latestLog.pptStatus, true)}
+                                  </Badge>
+                                )}
                               </div>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
-                                <span>
-                                  Window: {formatShortDate(bounds.startDate)} –{" "}
-                                  {formatShortDate(bounds.endDate)}
-                                </span>
-                                <span>·</span>
-                                <span>
-                                  Guide: {reg.projectGuide?.fullName ?? "Not selected"}
-                                </span>
-                                <span>·</span>
-                                <span className="font-mono text-[11px]">
-                                  {logs.length}/{Math.max(1, bounds.loggableDates.length)} days logged
-                                </span>
-                              </div>
+                              <p className="text-xs text-secondary-text">
+                                Event: {formatShortDate(bounds.startDate)} –{" "}
+                                {formatShortDate(bounds.endDate)} · Guide:{" "}
+                                {reg.projectGuide?.fullName ?? "Not selected"}
+                              </p>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {canCreateTeamHere && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => openCreateTeamFlow(reg.hackathonId)}
+                                >
+                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Create Team
+                                </Button>
+                              )}
                               <Button
                                 type="button"
-                                variant={todayLog ? "secondary" : "primary"}
+                                variant="secondary"
                                 size="sm"
-                                disabled={bounds.loggableDates.length === 0}
-                                onClick={() =>
-                                  setCheckinModalTarget({
-                                    registration: reg,
-                                    teamId: team?.id ?? null,
-                                    teamDisplayName,
-                                    initialDate: bounds.maxLoggableDate,
-                                  })
-                                }
+                                onClick={() => {
+                                  handleManageRegisteredHackathon(reg.hackathonId).catch(
+                                    () => undefined,
+                                  );
+                                }}
                               >
-                                {todayLog
-                                  ? "Edit Today's Update"
-                                  : bounds.canLogToday
-                                    ? "Log Today's Status"
-                                    : "View / Log Day"}
+                                Details
                               </Button>
                             </div>
                           </div>
 
-                          {/* Latest / Today Summary */}
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                            <div className="rounded-lg border border-border bg-background/60 p-3 space-y-1">
-                              <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-                                PPT Submission Status
-                              </p>
-                              <div className="flex items-center gap-2">
-                                {latestLog ? (
-                                  <Badge variant={PPT_STATUS_BADGE_VARIANT[latestLog.pptStatus]}>
-                                    {formatPptStatusLabel(latestLog.pptStatus)}
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="warning">Pending Confirmation</Badge>
-                                )}
-                              </div>
-                              {todayLog ? (
-                                <p className="text-[11px] text-emerald-700 font-medium">
-                                  Confirmed today ({formatShortDate(todayIso)})
-                                </p>
-                              ) : bounds.canLogToday ? (
-                                <p className="text-[11px] text-amber-700 font-medium">
-                                  Not updated today yet
-                                </p>
-                              ) : null}
-                            </div>
+                          {/* Visual 4-Step Progress Tracker */}
+                          <VisualMilestoneStrip
+                            hasTeamOrSoloReady={
+                              participationKind === "solo" || Boolean(team) || Boolean(teamDisplayName)
+                            }
+                            hasGuide={Boolean(reg.projectGuideId)}
+                            pptSubmitted={latestLog?.pptStatus === "submitted"}
+                            thisWeekLogged={Boolean(thisWeekLog)}
+                          />
 
-                            <div className="rounded-lg border border-border bg-background/60 p-3 space-y-1 md:col-span-2">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-                                  Latest Project Progress
-                                </p>
-                                {latestLog && (
-                                  <span className="font-mono text-[11px] text-secondary-text">
-                                    {formatShortDate(latestLog.checkinDate)} · By{" "}
-                                    {latestLog.updatedByName || latestLog.submittedByName}
-                                  </span>
-                                )}
-                              </div>
-                              {latestLog ? (
-                                <div className="space-y-1.5">
-                                  {latestLog.projectStage && (
-                                    <Badge
-                                      variant={
-                                        PROJECT_STAGE_BADGE_VARIANT[
-                                          latestLog.projectStage
-                                        ]
-                                      }
-                                    >
-                                      {formatProjectStageLabel(latestLog.projectStage)}
-                                    </Badge>
-                                  )}
-                                  {latestLog.writtenStatement && (
-                                    <p className="text-xs text-primary leading-relaxed">
-                                      &ldquo;{latestLog.writtenStatement}&rdquo;
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
-                                <p className="text-xs text-secondary-text">
-                                  No daily update recorded yet. Submit your first PPT confirmation &amp; project status.
-                                </p>
-                              )}
-                            </div>
-                          </div>
+                          {/* 1-Tap Weekly Quick Check-In */}
+                          {bounds.loggableWeeks.length > 0 && (
+                            <InlineQuickWeeklyCheckinBar
+                              hackathonId={reg.hackathonId}
+                              targetWeekStart={currentWeekItem.weekStart}
+                              targetWeekLabel={currentWeekItem.label}
+                              existingLog={thisWeekLog}
+                              latestLog={latestLog}
+                              isSubmitting={upsertCheckinMutation.isPending}
+                              onSubmit={(input) =>
+                                upsertCheckinMutation.mutateAsync(input)
+                              }
+                              onOpenCalendar={() =>
+                                setCheckinModalTarget({
+                                  registration: reg,
+                                  teamId: team?.id ?? null,
+                                  teamDisplayName,
+                                  initialDate: currentWeekItem.weekStart,
+                                })
+                              }
+                            />
+                          )}
 
-                          {/* Daily Timeline Strip */}
-                          {recentDays.length > 0 && (
-                            <div className="space-y-2">
-                              <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-                                Daily Check-In Timeline (Click any date to log or edit)
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {recentDays.map((dayIso) => {
-                                  const dayEntry = logsByDate.get(dayIso);
-                                  return (
-                                    <button
-                                      key={dayIso}
-                                      type="button"
-                                      onClick={() =>
-                                        setCheckinModalTarget({
-                                          registration: reg,
-                                          teamId: team?.id ?? null,
-                                          teamDisplayName,
-                                          initialDate: dayIso,
-                                        })
-                                      }
-                                      className={cn(
-                                        "inline-flex items-center gap-1 rounded border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer",
-                                        dayEntry
-                                          ? dayEntry.pptStatus === "submitted"
-                                            ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                                            : "border-primary/25 bg-muted/60 text-primary hover:bg-muted"
-                                          : dayIso === todayIso
-                                            ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                                            : "border-dashed border-border bg-background text-secondary-text hover:border-primary/40",
-                                      )}
-                                    >
-                                      <span>{formatShortDate(dayIso)}</span>
-                                      <span>
-                                        {dayEntry
-                                          ? dayEntry.pptStatus === "submitted"
-                                            ? "· PPT ✓"
-                                            : "· Logged"
-                                          : "· Pending"}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
+                          {/* Weekly Progress Chips */}
+                          {bounds.loggableWeeks.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] uppercase tracking-wider text-secondary-text mr-1">
+                                Weeks:
+                              </span>
+                              {bounds.loggableWeeks.map((week) => {
+                                const weekEntry = logsByWeek.get(week.weekStart);
+                                const isCurrent =
+                                  week.weekStart === bounds.currentWeekStart;
+                                return (
+                                  <button
+                                    key={week.weekStart}
+                                    type="button"
+                                    onClick={() =>
+                                      setCheckinModalTarget({
+                                        registration: reg,
+                                        teamId: team?.id ?? null,
+                                        teamDisplayName,
+                                        initialDate: week.weekStart,
+                                      })
+                                    }
+                                    className={cn(
+                                      "inline-flex items-center gap-1 rounded border px-2.5 py-0.5 font-mono text-[11px] transition-colors cursor-pointer",
+                                      weekEntry
+                                        ? weekEntry.pptStatus === "submitted"
+                                          ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                                          : "border-primary/25 bg-muted/60 text-primary hover:bg-muted"
+                                        : isCurrent
+                                          ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                          : "border-dashed border-border bg-background text-secondary-text hover:border-primary/40",
+                                    )}
+                                  >
+                                    <span>{week.shortLabel}</span>
+                                    <span>{weekEntry ? "✓" : "·"}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
                         </Card>
@@ -811,7 +1008,7 @@ export function StudentTrackingPage() {
             </div>
           </div>
 
-          {/* TAB 2: SOLO REGISTRATIONS */}
+          {/* TAB 2: SOLO HACKATHONS */}
           <div
             role="tabpanel"
             id="tracking-panel-solo"
@@ -825,7 +1022,7 @@ export function StudentTrackingPage() {
                   className="py-10"
                   icon={User}
                   title="No solo registrations"
-                  description="Individual hackathon registrations (without a team) will appear here cleanly, separate from team entries."
+                  description="Individual hackathon entries appear here cleanly, separated from team events."
                   action={
                     <Link to="/hackathons">
                       <Button type="button" variant="secondary" size="sm">
@@ -848,7 +1045,7 @@ export function StudentTrackingPage() {
                       <tr className="border-b border-border bg-background/70 font-mono text-[11px] uppercase tracking-wider text-secondary-text">
                         <th className="py-3 px-5 font-medium">Competition</th>
                         <th className="py-3 px-3 font-medium">Status</th>
-                        <th className="py-3 px-3 font-medium">PPT &amp; Progress</th>
+                        <th className="py-3 px-3 font-medium">Weekly Progress</th>
                         <th className="py-3 px-3 font-medium">Project Guide</th>
                         <th className="py-3 px-3 font-medium">Event Dates</th>
                         <th className="py-3 px-5 font-medium text-right">Actions</th>
@@ -920,24 +1117,53 @@ export function StudentTrackingPage() {
                               : "—"}
                           </td>
                           <td className="py-3 px-5 text-right whitespace-nowrap space-x-1.5">
-                            {reg.registrationStatus !== "cancelled" &&
-                              bounds.loggableDates.length > 0 && (
-                                <Button
-                                  type="button"
-                                  variant="primary"
-                                  size="sm"
-                                  onClick={() =>
-                                    setCheckinModalTarget({
-                                      registration: reg,
-                                      teamId: null,
-                                      teamDisplayName: null,
-                                      initialDate: bounds.maxLoggableDate,
-                                    })
-                                  }
-                                >
-                                  Daily Status
-                                </Button>
-                              )}
+                            {reg.registrationStatus === "cancelled" ? (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                isLoading={reactivateMutation.isPending}
+                                onClick={() => {
+                                  reactivateMutation
+                                    .mutateAsync({ registrationId: reg.id })
+                                    .catch(() => undefined);
+                                }}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                Restore
+                              </Button>
+                            ) : (
+                              <>
+                                {(reg.hackathon?.maxTeamSize ?? 1) >= 2 && (
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => openCreateTeamFlow(reg.hackathonId)}
+                                  >
+                                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                    Create Team
+                                  </Button>
+                                )}
+                                {bounds.loggableWeeks.length > 0 && (
+                                  <Button
+                                    type="button"
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() =>
+                                      setCheckinModalTarget({
+                                        registration: reg,
+                                        teamId: null,
+                                        teamDisplayName: null,
+                                        initialDate: bounds.maxWeekStart,
+                                      })
+                                    }
+                                  >
+                                    Weekly Status
+                                  </Button>
+                                )}
+                              </>
+                            )}
                             <Button
                               type="button"
                               variant="secondary"
@@ -960,7 +1186,7 @@ export function StudentTrackingPage() {
             )}
           </div>
 
-          {/* TAB 3: TEAM REGISTRATIONS */}
+          {/* TAB 3: TEAM HACKATHONS & SQUAD MANAGEMENT */}
           <div
             role="tabpanel"
             id="tracking-panel-team"
@@ -968,192 +1194,198 @@ export function StudentTrackingPage() {
             hidden={activeTab !== "team"}
             tabIndex={activeTab === "team" ? 0 : undefined}
           >
-            {teamEntries.length === 0 ? (
-              <Card padding="none">
-                <EmptyState
-                  className="py-10"
-                  icon={Users}
-                  title="No team registrations yet"
-                  description="Registrations linked to a team appear here with your teammates and shared daily progress."
-                  action={
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setActiveTab("teams")}
-                    >
-                      Open Team Formation
-                    </Button>
-                  }
-                />
-              </Card>
-            ) : (
-              <div className="space-y-4">
-                {teamEntries.map(
-                  ({ reg, team, teamDisplayName, bounds, latestLog }) => (
-                    <Card key={reg.id} padding="md" className="space-y-3.5">
-                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-border pb-3">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-serif text-lg font-medium text-primary">
-                              {teamDisplayName}
-                            </h2>
-                            {team?.myRole && (
-                              <Badge variant="primary">
-                                {team.myRole === "leader" ? "Team Leader" : "Member"}
+            <div className="space-y-6">
+              {teamEntries.length > 0 && (
+                <div className="space-y-4">
+                  {teamEntries.map(
+                    ({ reg, team, teamDisplayName, bounds, latestLog }) => (
+                      <Card key={reg.id} padding="md" className="space-y-3.5">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-border pb-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="font-serif text-lg font-medium text-primary">
+                                {teamDisplayName}
+                              </h2>
+                              {team?.myRole && (
+                                <Badge variant="primary">
+                                  {team.myRole === "leader" ? "Leader" : "Member"}
+                                </Badge>
+                              )}
+                              <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
+                                {reg.registrationStatus}
                               </Badge>
-                            )}
-                            <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
-                              {reg.registrationStatus}
-                            </Badge>
+                            </div>
+                            <p className="text-xs text-secondary-text">
+                              {reg.hackathon?.title ?? "Competition"} · Event:{" "}
+                              {reg.hackathon?.eventStartDate
+                                ? `${formatShortDate(reg.hackathon.eventStartDate)} – ${formatShortDate(reg.hackathon.eventEndDate)}`
+                                : "TBD"}
+                            </p>
                           </div>
-                          <p className="text-xs text-secondary-text">
-                            {reg.hackathon?.title ?? "Competition"} · Event:{" "}
-                            {reg.hackathon?.eventStartDate
-                              ? `${formatShortDate(reg.hackathon.eventStartDate)} – ${formatShortDate(reg.hackathon.eventEndDate)}`
-                              : "TBD"}
-                          </p>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {reg.registrationStatus !== "cancelled" &&
-                            bounds.loggableDates.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {reg.registrationStatus === "cancelled" ? (
                               <Button
                                 type="button"
                                 variant="primary"
                                 size="sm"
-                                onClick={() =>
-                                  setCheckinModalTarget({
-                                    registration: reg,
-                                    teamId: team?.id ?? null,
-                                    teamDisplayName,
-                                    initialDate: bounds.maxLoggableDate,
-                                  })
-                                }
+                                isLoading={reactivateMutation.isPending}
+                                onClick={() => {
+                                  reactivateMutation
+                                    .mutateAsync({ registrationId: reg.id })
+                                    .catch(() => undefined);
+                                }}
                               >
-                                Team Daily Status
+                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                Restore
                               </Button>
-                            )}
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              handleManageRegisteredHackathon(reg.hackathonId).catch(
-                                () => undefined,
-                              );
-                            }}
-                          >
-                            Manage
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-                        <div>
-                          {reg.registrationStatus !== "cancelled" ? (
-                            <Select
-                              label="Project Guide (Synced for Team)"
-                              value={reg.projectGuideId ?? ""}
-                              disabled={
-                                projectGuides.length === 0 ||
-                                updatingGuideRegId === reg.id
-                              }
-                              options={
-                                projectGuides.length > 0
-                                  ? [
-                                      { value: "", label: "Select project guide..." },
-                                      ...projectGuideOptions,
-                                    ]
-                                  : [{ value: "", label: "No guides added yet" }]
-                              }
-                              className="h-9 text-xs"
-                              onChange={(e) => {
-                                handleSelectProjectGuide(
-                                  reg.id,
-                                  e.target.value || null,
-                                ).catch(() => undefined);
-                              }}
-                            />
-                          ) : (
-                            <p className="text-secondary-text">
-                              Project Guide: {reg.projectGuide?.fullName ?? "—"}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="rounded-lg border border-border bg-background/60 p-3 space-y-1">
-                          <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-                            Shared PPT &amp; Status
-                          </p>
-                          {latestLog ? (
-                            <>
-                              <Badge variant={PPT_STATUS_BADGE_VARIANT[latestLog.pptStatus]}>
-                                {formatPptStatusLabel(latestLog.pptStatus)}
-                              </Badge>
-                              <p className="text-[11px] text-secondary-text">
-                                {latestLog.projectStage
-                                  ? formatProjectStageLabel(latestLog.projectStage)
-                                  : latestLog.writtenStatement}
-                              </p>
-                            </>
-                          ) : (
-                            <p className="text-secondary-text">
-                              No daily check-ins submitted yet.
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="rounded-lg border border-border bg-background/60 p-3 space-y-1.5">
-                          <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-                            Teammates
-                          </p>
-                          {team && team.members.length > 0 ? (
-                            <ul className="space-y-1">
-                              {team.members.map((member) => (
-                                <li
-                                  key={member.id}
-                                  className="flex items-center justify-between gap-2 text-[11px]"
+                            ) : (
+                              bounds.loggableWeeks.length > 0 && (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() =>
+                                    setCheckinModalTarget({
+                                      registration: reg,
+                                      teamId: team?.id ?? null,
+                                      teamDisplayName,
+                                      initialDate: bounds.maxWeekStart,
+                                    })
+                                  }
                                 >
-                                  <span className="font-medium text-primary truncate">
-                                    {member.fullName} ({member.registerNumber})
-                                  </span>
-                                  <span className="text-secondary-text shrink-0">
-                                    {member.role === "leader"
-                                      ? "Leader"
-                                      : member.status === "pending"
-                                        ? "Pending"
-                                        : "Member"}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p className="text-[11px] text-secondary-text">
-                              Team name recorded as &ldquo;{teamDisplayName}&rdquo;. Create or manage roster in the Team Formation tab.
-                            </p>
-                          )}
+                                  Team Weekly Status
+                                </Button>
+                              )
+                            )}
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                handleManageRegisteredHackathon(reg.hackathonId).catch(
+                                  () => undefined,
+                                );
+                              }}
+                            >
+                              Manage
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    </Card>
-                  ),
-                )}
-              </div>
-            )}
-          </div>
 
-          {/* TAB 4: TEAM FORMATION & INVITES */}
-          <div
-            role="tabpanel"
-            id="tracking-panel-teams"
-            aria-labelledby="tracking-tab-teams"
-            hidden={activeTab !== "teams"}
-            tabIndex={activeTab === "teams" ? 0 : undefined}
-          >
-            <TeamManagementSection
-              studentId={profile.id}
-              eligibleHackathons={hackathons}
-            />
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+                          <div>
+                            {reg.registrationStatus !== "cancelled" ? (
+                              <Select
+                                label="Project Guide (Synced for Team)"
+                                value={reg.projectGuideId ?? ""}
+                                disabled={
+                                  projectGuides.length === 0 ||
+                                  updatingGuideRegId === reg.id
+                                }
+                                options={
+                                  projectGuides.length > 0
+                                    ? [
+                                        { value: "", label: "Select project guide..." },
+                                        ...projectGuideOptions,
+                                      ]
+                                    : [{ value: "", label: "No guides added yet" }]
+                                }
+                                className="h-9 text-xs"
+                                onChange={(e) => {
+                                  handleSelectProjectGuide(
+                                    reg.id,
+                                    e.target.value || null,
+                                  ).catch(() => undefined);
+                                }}
+                              />
+                            ) : (
+                              <p className="text-secondary-text">
+                                Project Guide: {reg.projectGuide?.fullName ?? "—"}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="rounded-lg border border-border bg-background/60 p-3 space-y-1">
+                            <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
+                              Shared PPT &amp; Status
+                            </p>
+                            {latestLog ? (
+                              <div className="space-y-1">
+                                <Badge variant={PPT_STATUS_BADGE_VARIANT[latestLog.pptStatus]}>
+                                  {formatPptStatusLabel(latestLog.pptStatus)}
+                                </Badge>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {latestLog.projectStage && (
+                                    <Badge
+                                      variant={
+                                        PROJECT_STAGE_BADGE_VARIANT[
+                                          latestLog.projectStage
+                                        ]
+                                      }
+                                    >
+                                      {formatProjectStageLabel(latestLog.projectStage)}
+                                    </Badge>
+                                  )}
+                                  {latestLog.writtenStatement && (
+                                    <span className="text-[11px] text-secondary-text truncate">
+                                      {latestLog.writtenStatement}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-secondary-text">
+                                No weekly check-ins submitted yet.
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="rounded-lg border border-border bg-background/60 p-3 space-y-1.5">
+                            <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
+                              Teammates
+                            </p>
+                            {team && team.members.length > 0 ? (
+                              <ul className="space-y-1">
+                                {team.members.map((member) => (
+                                  <li
+                                    key={member.id}
+                                    className="flex items-center justify-between gap-2 text-[11px]"
+                                  >
+                                    <span className="font-medium text-primary truncate">
+                                      {member.fullName} ({member.registerNumber})
+                                    </span>
+                                    <span className="text-secondary-text shrink-0">
+                                      {member.role === "leader"
+                                        ? "Leader"
+                                        : member.status === "pending"
+                                          ? "Pending"
+                                          : "Member"}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-[11px] text-secondary-text">
+                                Team name: &ldquo;{teamDisplayName}&rdquo;. Create the team squad below to invite teammates.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </Card>
+                    ),
+                  )}
+                </div>
+              )}
+
+              <TeamManagementSection
+                studentId={profile.id}
+                eligibleHackathons={hackathons}
+                autoOpenCreate={wantsAutoCreateTeam}
+                defaultHackathonId={preferredTeamHackathonId}
+                onConsumeAutoOpenCreate={consumeAutoOpenCreate}
+              />
+            </div>
           </div>
         </>
       )}
@@ -1172,7 +1404,9 @@ export function StudentTrackingPage() {
           existingCheckins={activeModalLogs}
           initialDate={checkinModalTarget.initialDate}
           isSubmitting={upsertCheckinMutation.isPending}
+          isDeleting={deleteCheckinMutation.isPending}
           onSubmit={(input) => upsertCheckinMutation.mutateAsync(input)}
+          onDelete={(checkinId) => deleteCheckinMutation.mutateAsync(checkinId)}
         />
       )}
 
@@ -1195,7 +1429,9 @@ export function StudentTrackingPage() {
         }
         projectGuides={projectGuides}
         isRegistrationPending={
-          registerMutation.isPending || cancelMutation.isPending
+          registerMutation.isPending ||
+          cancelMutation.isPending ||
+          reactivateMutation.isPending
         }
         isUpdatingProjectGuide={updateProjectGuideMutation.isPending}
         onRegisterInternal={(input) => registerMutation.mutateAsync(input)}
@@ -1206,22 +1442,6 @@ export function StudentTrackingPage() {
           cancelMutation.mutateAsync(registrationId)
         }
         onClose={() => setSelectedHackathon(null)}
-      />
-
-      <StudentRegistrationExportModal
-        open={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        student={profile}
-        registrations={registrations}
-        teams={myTeams}
-        dailyCheckins={dailyCheckins}
-        onExported={({ registrationCount, filename }) => {
-          toast({
-            variant: "success",
-            title: `Downloaded ${filename}`,
-            description: `${registrationCount} registration entries exported.`,
-          });
-        }}
       />
     </section>
   );

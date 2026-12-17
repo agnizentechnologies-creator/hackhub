@@ -28,6 +28,8 @@ import {
   formatProjectStageLabel,
   getFollowUpDateBounds,
   getLocalTodayIsoDate,
+  getWeekEndIso,
+  getWeekStartIso,
 } from "@/features/tracking/utils";
 
 export interface AdminDailyFollowUpPanelProps {
@@ -158,6 +160,7 @@ function buildFollowUpRows(
       (min, r) => (r.registeredAt < min ? r.registeredAt : min),
       primary.registeredAt,
     );
+    const selectedWeekStart = getWeekStartIso(selectedDate);
     const bounds = getFollowUpDateBounds(
       earliestRegisteredAt,
       primary.hackathon?.eventStartDate,
@@ -165,7 +168,8 @@ function buildFollowUpRows(
       selectedDate,
     );
     const inWindowForDate =
-      selectedDate >= bounds.startDate && selectedDate <= bounds.endDate;
+      selectedWeekStart >= getWeekStartIso(bounds.startDate) &&
+      selectedWeekStart <= getWeekStartIso(bounds.endDate);
 
     const logs = dailyCheckins
       .filter((c) => {
@@ -177,7 +181,8 @@ function buildFollowUpRows(
       .sort((a, b) => b.checkinDate.localeCompare(a.checkinDate));
 
     const dateCheckin =
-      logs.find((l) => l.checkinDate === selectedDate) ?? null;
+      logs.find((l) => getWeekStartIso(l.checkinDate) === selectedWeekStart) ??
+      null;
     const latestCheckin = logs[0] ?? null;
 
     const participantNames = group.matchedTeam
@@ -254,7 +259,10 @@ export function AdminDailyFollowUpPanel({
   semesterFilter,
 }: AdminDailyFollowUpPanelProps) {
   const todayIso = getLocalTodayIsoDate();
+  const currentWeekStart = getWeekStartIso(todayIso);
   const [selectedDate, setSelectedDate] = React.useState(todayIso);
+  const selectedWeekStart = getWeekStartIso(selectedDate);
+  const selectedWeekEnd = getWeekEndIso(selectedWeekStart);
   const [filterMode, setFilterMode] =
     React.useState<FollowUpFilterMode>("all");
   const [expandedRowKeys, setExpandedRowKeys] = React.useState<Set<string>>(
@@ -324,7 +332,7 @@ export function AdminDailyFollowUpPanel({
   if (isLoading) {
     return (
       <Card padding="lg" className="text-center text-sm text-secondary-text">
-        Loading daily progress and PPT check-ins...
+        Loading weekly progress and PPT check-ins...
       </Card>
     );
   }
@@ -336,7 +344,7 @@ export function AdminDailyFollowUpPanel({
           className="py-10"
           icon={AlertCircle}
           tone="rose"
-          title="Unable to load daily follow-up check-ins."
+          title="Unable to load weekly follow-up check-ins."
           description={
             error instanceof Error
               ? error.message
@@ -372,7 +380,7 @@ export function AdminDailyFollowUpPanel({
         </Card>
         <Card padding="sm" className="space-y-1">
           <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-            Checked In ({formatShortDate(selectedDate)})
+            Checked In (Wk of {formatShortDate(selectedWeekStart)})
           </p>
           <p className="font-serif text-2xl font-medium text-emerald-700 tabular-nums">
             {checkedInOnDateCount}
@@ -388,7 +396,7 @@ export function AdminDailyFollowUpPanel({
         </Card>
         <Card padding="sm" className="space-y-1">
           <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-            Pending ({formatShortDate(selectedDate)})
+            Pending (Wk of {formatShortDate(selectedWeekStart)})
           </p>
           <p className="font-serif text-2xl font-medium text-amber-700 tabular-nums">
             {missingOnDateCount}
@@ -399,9 +407,9 @@ export function AdminDailyFollowUpPanel({
       {/* Controls */}
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-44">
+          <div className="w-48">
             <Input
-              label="Inspect Check-In Date"
+              label="Inspect Week (Pick Date)"
               type="date"
               value={selectedDate}
               max={todayIso}
@@ -409,14 +417,20 @@ export function AdminDailyFollowUpPanel({
               className="h-9 text-xs"
             />
           </div>
-          {selectedDate !== todayIso && (
+          <div className="pb-1">
+            <Badge variant="violet" className="whitespace-nowrap">
+              Wk of {formatShortDate(selectedWeekStart)} –{" "}
+              {formatShortDate(selectedWeekEnd)}
+            </Badge>
+          </div>
+          {selectedWeekStart !== currentWeekStart && (
             <Button
               type="button"
               variant="secondary"
               size="sm"
               onClick={() => setSelectedDate(todayIso)}
             >
-              Jump to Today
+              Jump to This Week
             </Button>
           )}
           <div className="w-56">
@@ -428,8 +442,8 @@ export function AdminDailyFollowUpPanel({
               }
               options={[
                 { value: "all", label: "All tracked entries" },
-                { value: "missing", label: "Missing check-in on date" },
-                { value: "checked_in", label: "Checked in on date" },
+                { value: "missing", label: "Missing weekly check-in" },
+                { value: "checked_in", label: "Checked in this week" },
                 { value: "ppt_submitted", label: "PPT Submitted" },
                 { value: "ppt_in_progress", label: "PPT Preparing" },
                 { value: "ppt_not_submitted", label: "PPT Not Submitted / Pending" },
@@ -455,9 +469,9 @@ export function AdminDailyFollowUpPanel({
             title={
               allFollowUpRows.length === 0
                 ? "No active hackathon participants to follow yet."
-                : "No entries match this daily follow-up filter."
+                : "No entries match this weekly follow-up filter."
             }
-            description="Once students register for hackathons and submit daily PPT confirmations and project status check-ins, they will appear clearly here."
+            description="Once students register for hackathons and submit weekly PPT confirmations and project status check-ins, they will appear clearly here."
           />
         </Card>
       ) : (
@@ -465,7 +479,7 @@ export function AdminDailyFollowUpPanel({
           <div
             tabIndex={0}
             role="region"
-            aria-label="Daily student follow-up and PPT status table"
+            aria-label="Weekly student follow-up and PPT status table"
             className="overflow-x-auto"
           >
             <table className="w-full text-left border-collapse text-xs">
@@ -474,7 +488,7 @@ export function AdminDailyFollowUpPanel({
                   <th className="py-3 px-4 font-semibold">Team / Student</th>
                   <th className="py-3 px-3 font-semibold">Competition</th>
                   <th className="py-3 px-3 font-semibold">
-                    {formatShortDate(selectedDate)} Check-In
+                    Wk of {formatShortDate(selectedWeekStart)} Check-In
                   </th>
                   <th className="py-3 px-3 font-semibold">PPT Status</th>
                   <th className="py-3 px-3 font-semibold">Project Status &amp; Statement</th>
@@ -560,7 +574,10 @@ export function AdminDailyFollowUpPanel({
                               </Badge>
                               {!row.dateCheckin && (
                                 <p className="text-[10px] text-secondary-text">
-                                  As of {formatShortDate(displayCheckin.checkinDate)}
+                                  As of Wk of{" "}
+                                  {formatShortDate(
+                                    getWeekStartIso(displayCheckin.checkinDate),
+                                  )}
                                 </p>
                               )}
                             </div>
@@ -619,8 +636,8 @@ export function AdminDailyFollowUpPanel({
                           <td colSpan={6} className="px-6 py-3">
                             <div className="space-y-2">
                               <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
-                                Daily Follow-Up Timeline ({row.logs.length}{" "}
-                                {row.logs.length === 1 ? "entry" : "entries"})
+                                Weekly Follow-Up Timeline ({row.logs.length}{" "}
+                                {row.logs.length === 1 ? "week" : "weeks"})
                               </p>
                               <ul className="space-y-1.5">
                                 {row.logs.map((log) => (
@@ -631,7 +648,10 @@ export function AdminDailyFollowUpPanel({
                                     <div className="space-y-1 min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-mono font-semibold text-primary">
-                                          {formatShortDate(log.checkinDate)}
+                                          Wk of{" "}
+                                          {formatShortDate(
+                                            getWeekStartIso(log.checkinDate),
+                                          )}
                                         </span>
                                         <Badge
                                           variant={

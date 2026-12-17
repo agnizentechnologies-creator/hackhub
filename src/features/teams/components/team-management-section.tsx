@@ -29,6 +29,9 @@ import { useMyTeams, useTeamMutations } from "../use-teams";
 export interface TeamManagementSectionProps {
   studentId: string;
   eligibleHackathons: Hackathon[];
+  autoOpenCreate?: boolean;
+  defaultHackathonId?: string;
+  onConsumeAutoOpenCreate?: () => void;
 }
 
 /**
@@ -37,6 +40,9 @@ export interface TeamManagementSectionProps {
 export function TeamManagementSection({
   studentId,
   eligibleHackathons,
+  autoOpenCreate = false,
+  defaultHackathonId,
+  onConsumeAutoOpenCreate,
 }: TeamManagementSectionProps) {
   const {
     data: teams = [],
@@ -98,19 +104,38 @@ export function TeamManagementSection({
     () =>
       eligibleHackathons.filter(
         (h) =>
-          h.status === "Published" &&
+          (h.status === "Published" || h.status === "Registration Closed") &&
           h.maxTeamSize >= 2 &&
           !acceptedHackathonIds.has(h.id),
       ),
     [eligibleHackathons, acceptedHackathonIds],
   );
 
-  const openCreateModal = () => {
+  const openCreateModal = React.useCallback(() => {
     setCreateError(null);
     setTeamName("");
-    setSelectedHackathonId(teamHackathons[0]?.id ?? "");
+    const preferred =
+      defaultHackathonId &&
+      teamHackathons.some((h) => h.id === defaultHackathonId)
+        ? defaultHackathonId
+        : teamHackathons[0]?.id ?? "";
+    setSelectedHackathonId(preferred);
     setIsCreateOpen(true);
-  };
+  }, [defaultHackathonId, teamHackathons]);
+
+  React.useEffect(() => {
+    if (!autoOpenCreate || isLoading) return;
+    if (teamHackathons.length > 0) {
+      openCreateModal();
+    }
+    onConsumeAutoOpenCreate?.();
+  }, [
+    autoOpenCreate,
+    isLoading,
+    teamHackathons.length,
+    openCreateModal,
+    onConsumeAutoOpenCreate,
+  ]);
 
   const handleCreateTeam = async (event: React.FormEvent) => {
     event.preventDefault();

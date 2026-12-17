@@ -8,6 +8,7 @@ import {
   listEligibleHackathonsForStudent,
   listStudentRegistrations,
   listStudentSavedHackathons,
+  reactivateStudentRegistration,
   registerStudentForHackathon,
   removeStudentSavedHackathon,
   saveStudentHackathon,
@@ -202,8 +203,12 @@ export function useStudentRegistrationMutations() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: STUDENT_REGISTRATIONS_QUERY_KEY });
+  const invalidate = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: STUDENT_REGISTRATIONS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: ["teams"] }),
+    ]);
+  };
 
   const registerMutation = useMutation({
     mutationFn: registerStudentForHackathon,
@@ -231,13 +236,35 @@ export function useStudentRegistrationMutations() {
       toast({
         variant: "success",
         title: "Registration cancelled",
-        description: updated.hackathon?.title ?? "Your registration has been cancelled.",
+        description: updated.hackathon?.title
+          ? `${updated.hackathon.title} · You can restore it anytime while open.`
+          : "You can restore it anytime while registration is open.",
       });
     },
     onError: (err) => {
       toast({
         variant: "danger",
         title: "Cancellation failed",
+        description: err instanceof Error ? err.message : "Please try again.",
+      });
+    },
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: reactivateStudentRegistration,
+    onSuccess: async (updated) => {
+      await invalidate();
+      toast({
+        variant: "success",
+        title: "Registration restored",
+        description:
+          updated.hackathon?.title ?? "Your registration is active again.",
+      });
+    },
+    onError: (err) => {
+      toast({
+        variant: "danger",
+        title: "Could not restore registration",
         description: err instanceof Error ? err.message : "Please try again.",
       });
     },
@@ -269,6 +296,7 @@ export function useStudentRegistrationMutations() {
   return {
     registerMutation,
     cancelMutation,
+    reactivateMutation,
     updateProjectGuideMutation,
   };
 }

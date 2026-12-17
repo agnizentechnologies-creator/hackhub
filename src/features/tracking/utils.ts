@@ -1,5 +1,6 @@
 import type { HackathonRegistrationRecord } from "@/features/hackathons/types";
 import type { HackathonTeam } from "@/features/teams/types";
+import { formatShortDate } from "@/lib/utils";
 import {
   PPT_STATUS_OPTIONS,
   PROJECT_STAGE_OPTIONS,
@@ -60,19 +61,94 @@ export function enumerateDateWindow(
   return days;
 }
 
+export interface WeekWindowItem {
+  weekNumber: number;
+  weekStart: string;
+  weekEnd: string;
+  label: string;
+  shortLabel: string;
+}
+
 export interface FollowUpDateBounds {
   startDate: string;
   endDate: string;
+  graceEndDate: string;
   maxLoggableDate: string;
+  currentWeekStart: string;
+  maxWeekStart: string;
   hasStarted: boolean;
   hasEnded: boolean;
   canLogToday: boolean;
+  canLogThisWeek: boolean;
   loggableDates: string[];
+  loggableWeeks: WeekWindowItem[];
+}
+
+function addUtcDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 /**
- * Computes the post-registration follow-up date window for a hackathon registration:
- * from registration/event start date through the hackathon event end date.
+ * Returns the ISO Monday (YYYY-MM-DD) for the calendar week containing `isoDate`,
+ * matching Postgres `date_trunc('week', ...)::date`.
+ */
+export function getWeekStartIso(isoDate: string): string {
+  const normalized = toIsoCalendarDate(isoDate) ?? getLocalTodayIsoDate();
+  const d = new Date(`${normalized}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return normalized;
+  const day = d.getUTCDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  d.setUTCDate(d.getUTCDate() + diffToMonday);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getWeekEndIso(weekStartIso: string): string {
+  return addUtcDays(getWeekStartIso(weekStartIso), 6);
+}
+
+export function enumerateWeekWindows(
+  startDate: string,
+  endDate: string,
+  maxWeeks: number = 30,
+): WeekWindowItem[] {
+  if (!startDate || !endDate || startDate > endDate) return [];
+  const firstWeek = getWeekStartIso(startDate);
+  const lastWeek = getWeekStartIso(endDate);
+  if (firstWeek > lastWeek) return [];
+
+  const allStarts: string[] = [];
+  let cursor = firstWeek;
+  let guard = 0;
+  while (cursor <= lastWeek && guard < 104) {
+    allStarts.push(cursor);
+    cursor = addUtcDays(cursor, 7);
+    guard += 1;
+  }
+
+  const trimmed =
+    allStarts.length > maxWeeks
+      ? allStarts.slice(allStarts.length - maxWeeks)
+      : allStarts;
+
+  return trimmed.map((weekStart, index) => {
+    const weekEnd = getWeekEndIso(weekStart);
+    const rangeText = `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}`;
+    return {
+      weekNumber: index + 1,
+      weekStart,
+      weekEnd,
+      label: `Week ${index + 1} (${rangeText})`,
+      shortLabel: `Wk ${index + 1} · ${formatShortDate(weekStart)}`,
+    };
+  });
+}
+
+/**
+ * Computes the post-registration follow-up window (weekly cadence from registration/event
+ * start week through the hackathon event end week + 7-day grace period).
  */
 export function getFollowUpDateBounds(
   registeredAt: string,
@@ -85,23 +161,40 @@ export function getFollowUpDateBounds(
   const startDate =
     eventStart && eventStart < regDay ? eventStart : regDay;
   const endDate = toIsoCalendarDate(eventEndDate) ?? todayIso;
-  const maxLoggableDate = todayIso <= endDate ? todayIso : endDate;
+  const graceEndDate = addUtcDays(endDate, 7);
+  const maxLoggableDate = todayIso <= graceEndDate ? todayIso : graceEndDate;
+  const currentWeekStart = getWeekStartIso(todayIso);
+  const startWeekStart = getWeekStartIso(startDate);
+  const endWeekStart = getWeekStartIso(graceEndDate);
+  const maxWeekStart =
+    currentWeekStart <= endWeekStart ? currentWeekStart : endWeekStart;
+
   const hasEnded = todayIso > endDate;
   const hasStarted = todayIso >= startDate;
-  const canLogToday = hasStarted && !hasEnded;
+  const canLogThisWeek =
+    startWeekStart <= currentWeekStart && currentWeekStart <= endWeekStart;
   const loggableDates =
     startDate <= maxLoggableDate
       ? enumerateDateWindow(startDate, maxLoggableDate)
+      : [];
+  const loggableWeeks =
+    startWeekStart <= maxWeekStart
+      ? enumerateWeekWindows(startWeekStart, maxWeekStart)
       : [];
 
   return {
     startDate,
     endDate,
+    graceEndDate,
     maxLoggableDate,
+    currentWeekStart,
+    maxWeekStart,
     hasStarted,
     hasEnded,
-    canLogToday,
+    canLogToday: canLogThisWeek,
+    canLogThisWeek,
     loggableDates,
+    loggableWeeks,
   };
 }
 
@@ -163,11 +256,12 @@ export function findCheckinForRegistration(
   checkins: readonly DailyCheckinRecord[],
   registration: Pick<HackathonRegistrationRecord, "hackathonId" | "studentId">,
   teamId: string | null,
-  dateIso?: string,
+  dateOrWeekIso?: string,
 ): DailyCheckinRecord | undefined {
+  const targetWeek = dateOrWeekIso ? getWeekStartIso(dateOrWeekIso) : null;
   return checkins.find((c) => {
     if (c.hackathonId !== registration.hackathonId) return false;
-    if (dateIso && c.checkinDate !== dateIso) return false;
+    if (targetWeek && getWeekStartIso(c.checkinDate) !== targetWeek) return false;
     if (teamId && c.teamId === teamId) return true;
     return c.soloStudentId === registration.studentId || c.submittedBy === registration.studentId;
   });

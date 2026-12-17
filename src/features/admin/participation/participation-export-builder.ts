@@ -6,6 +6,7 @@ import type { AdminDailyCheckinRecord } from "@/features/tracking/types";
 import {
   formatPptStatusLabel,
   formatProjectStageLabel,
+  getWeekStartIso,
 } from "@/features/tracking/utils";
 
 export type ExportTemplate = "full" | "attendance";
@@ -588,10 +589,10 @@ export function buildParticipationExportSections(
 
   if (includeDailyCheckins && dailyCheckins.length > 0) {
     sections.push({
-      name: "Daily Progress & PPT",
+      name: "Weekly Progress & PPT",
       headers: [
         "S.No",
-        "Date",
+        "Week Of",
         "Competition",
         "Team / Entry",
         "Student / Updated By",
@@ -603,7 +604,7 @@ export function buildParticipationExportSections(
       ],
       rows: dailyCheckins.map((entry, idx) => [
         idx + 1,
-        formatShortDate(entry.checkinDate),
+        formatShortDate(getWeekStartIso(entry.checkinDate)),
         entry.hackathonTitle,
         entry.teamName ?? "Solo",
         entry.teamName
