@@ -17,6 +17,7 @@ import {
   type AdminRegistrationRecord,
 } from "@/features/hackathons/types";
 import type { HackathonTeam } from "@/features/teams/types";
+import type { AdminDailyCheckinRecord } from "@/features/tracking/types";
 import {
   ACADEMIC_YEARS,
   ALL_SEMESTERS,
@@ -36,6 +37,7 @@ export interface ParticipationExportModalProps {
   departmentCode: string;
   registrations: readonly AdminRegistrationRecord[];
   teams: readonly HackathonTeam[];
+  dailyCheckins?: readonly AdminDailyCheckinRecord[];
   hackathonOptions: ReadonlyArray<{ value: string; label: string }>;
   initialHackathonId: string;
   initialStatusFilter: string;
@@ -89,6 +91,7 @@ export function ParticipationExportModal({
   departmentCode,
   registrations,
   teams,
+  dailyCheckins = [],
   hackathonOptions,
   initialHackathonId,
   initialStatusFilter,
@@ -107,6 +110,7 @@ export function ParticipationExportModal({
   const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
   const [includeRegistrations, setIncludeRegistrations] = React.useState(true);
   const [includeTeams, setIncludeTeams] = React.useState(false);
+  const [includeDailyCheckins, setIncludeDailyCheckins] = React.useState(false);
   const [filename, setFilename] = React.useState(() =>
     buildDefaultFilename(departmentCode, initialHackathonId, hackathonOptions),
   );
@@ -127,6 +131,7 @@ export function ParticipationExportModal({
       setExportFormat("xlsx");
       setIncludeRegistrations(true);
       setIncludeTeams(false);
+      setIncludeDailyCheckins(false);
       setWasManuallyRenamed(false);
       setFilename(
         buildDefaultFilename(departmentCode, initialHackathonId, hackathonOptions),
@@ -229,6 +234,23 @@ export function ParticipationExportModal({
     });
   }, [teams, hackathonId, yearScope, semesterScope]);
 
+  const matchingDailyCheckins = React.useMemo(() => {
+    return dailyCheckins.filter((entry) => {
+      if (hackathonId !== "all" && entry.hackathonId !== hackathonId) {
+        return false;
+      }
+      if (yearScope !== "all" && String(entry.academicYear) !== yearScope) {
+        return false;
+      }
+      if (semesterScope !== "all" && String(entry.semester) !== semesterScope) {
+        return false;
+      }
+      if (regDateFrom && entry.checkinDate < regDateFrom) return false;
+      if (regDateTo && entry.checkinDate > regDateTo) return false;
+      return true;
+    });
+  }, [dailyCheckins, hackathonId, yearScope, semesterScope, regDateFrom, regDateTo]);
+
   const builtExport = React.useMemo(
     () =>
       buildParticipationExportSections({
@@ -236,33 +258,39 @@ export function ParticipationExportModal({
         registrations: matchingRegistrations,
         teams: matchingTeams,
         allTeams: teams,
+        dailyCheckins: matchingDailyCheckins,
         yearScope,
         semesterScope,
         template,
         teamGrouping,
         includeRegistrations,
         includeTeams,
+        includeDailyCheckins,
       }),
     [
       departmentName,
       matchingRegistrations,
       matchingTeams,
       teams,
+      matchingDailyCheckins,
       yearScope,
       semesterScope,
       template,
       teamGrouping,
       includeRegistrations,
       includeTeams,
+      includeDailyCheckins,
     ],
   );
 
   const hasInvalidDateRange =
     Boolean(regDateFrom && regDateTo) && regDateFrom > regDateTo;
-  const hasSelectedSheet = includeRegistrations || includeTeams;
+  const hasSelectedSheet =
+    includeRegistrations || includeTeams || includeDailyCheckins;
   const totalExportRows =
     (includeRegistrations ? builtExport.registrationEntryCount : 0) +
-    (includeTeams ? builtExport.teamRowCount : 0);
+    (includeTeams ? builtExport.teamRowCount : 0) +
+    (includeDailyCheckins ? builtExport.dailyCheckinCount : 0);
 
   const handleHackathonChange = (nextHackathonId: string) => {
     setHackathonId(nextHackathonId);
@@ -484,6 +512,26 @@ export function ParticipationExportModal({
                   </span>
                 </span>
               </label>
+
+              <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30 sm:col-span-2">
+                <input
+                  id="export-include-daily-checkins"
+                  name="includeDailyCheckins"
+                  type="checkbox"
+                  checked={includeDailyCheckins}
+                  onChange={(e) => setIncludeDailyCheckins(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-accent cursor-pointer"
+                />
+                <span>
+                  <span className="block font-medium text-primary">
+                    Daily Progress &amp; PPT Confirmations
+                  </span>
+                  <span className="text-secondary-text tabular-nums">
+                    {builtExport.dailyCheckinCount}{" "}
+                    {builtExport.dailyCheckinCount === 1 ? "check-in" : "check-ins"}
+                  </span>
+                </span>
+              </label>
             </div>
             {!hasSelectedSheet && (
               <p className="text-xs text-danger" role="alert">
@@ -506,13 +554,19 @@ export function ParticipationExportModal({
         <div className="rounded-md border border-border bg-muted/45 px-3.5 py-2.5 text-xs text-secondary-text flex flex-wrap items-center justify-between gap-2">
           <span>Ready to export:</span>
           <span className="font-mono font-medium text-primary tabular-nums">
-            {includeRegistrations && includeTeams
-              ? `${builtExport.registrationEntryCount} registration ${teamGrouping === "grouped" ? "entries" : "rows"} · ${builtExport.teamRowCount} team ${teamGrouping === "grouped" ? "entries" : "rows"}`
-              : includeRegistrations
-                ? `${builtExport.registrationEntryCount} ${teamGrouping === "grouped" ? "team entries (Registrations only)" : "registration rows"}`
-                : includeTeams
-                  ? `${builtExport.teamRowCount} team ${teamGrouping === "grouped" ? "entries (Rosters only)" : "rows"}`
-                  : "No sheet selected"}
+            {[
+              includeRegistrations
+                ? `${builtExport.registrationEntryCount} ${teamGrouping === "grouped" ? "team entries" : "registration rows"}`
+                : null,
+              includeTeams
+                ? `${builtExport.teamRowCount} team ${teamGrouping === "grouped" ? "entries" : "rows"}`
+                : null,
+              includeDailyCheckins
+                ? `${builtExport.dailyCheckinCount} daily check-ins`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "No sheet selected"}
           </span>
         </div>
 

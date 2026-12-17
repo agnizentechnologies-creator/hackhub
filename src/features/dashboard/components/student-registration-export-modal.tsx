@@ -14,7 +14,19 @@ import {
 import { formatShortDate } from "@/lib/utils";
 import type { HackathonRegistrationRecord } from "@/features/hackathons/types";
 import type { HackathonTeam } from "@/features/teams/types";
+import type { DailyCheckinRecord } from "@/features/tracking/types";
+import {
+  classifyStudentRegistration,
+  formatPptStatusLabel,
+  formatProjectStageLabel,
+  listCheckinsForRegistration,
+  toIsoCalendarDate,
+} from "@/features/tracking/utils";
 import type { StudentProfile } from "@/types/academic";
+
+export type StudentReportPreset = "complete" | "registrations" | "daily_logs";
+export type StudentParticipationTypeScope = "all" | "solo" | "team";
+export type StudentStatusScope = "active" | "all" | "registered" | "completed";
 
 export interface StudentRegistrationExportModalProps {
   open: boolean;
@@ -22,12 +34,13 @@ export interface StudentRegistrationExportModalProps {
   student: StudentProfile;
   registrations: readonly HackathonRegistrationRecord[];
   teams: readonly HackathonTeam[];
+  dailyCheckins?: readonly DailyCheckinRecord[];
   onExported: (summary: { registrationCount: number; filename: string }) => void;
 }
 
 /**
- * Student-facing download form allowing a signed-in student to export
- * their own hackathon registrations and team memberships to `.xlsx`.
+ * Student-facing report generator allowing filtered Excel (.xlsx) and PDF (.pdf)
+ * downloads covering Solo/Team participation, project guides, and daily PPT/status check-ins.
  */
 export function StudentRegistrationExportModal({
   open,
@@ -35,6 +48,7 @@ export function StudentRegistrationExportModal({
   student,
   registrations,
   teams,
+  dailyCheckins = [],
   onExported,
 }: StudentRegistrationExportModalProps) {
   const defaultBase = React.useMemo(() => {
@@ -42,85 +56,247 @@ export function StudentRegistrationExportModal({
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-");
     const today = new Date().toISOString().slice(0, 10);
-    return `${idSlug}-registrations-${today}`;
+    return `${idSlug}-participation-report-${today}`;
   }, [student.studentUid, student.registerNumber]);
 
-  const [statusScope, setStatusScope] = React.useState<"all" | "active">("all");
-  const [exportFormat, setExportFormat] = React.useState<ExportFormat>("xlsx");
+  const [reportPreset, setReportPreset] =
+    React.useState<StudentReportPreset>("complete");
+  const [participationType, setParticipationType] =
+    React.useState<StudentParticipationTypeScope>("all");
+  const [hackathonId, setHackathonId] = React.useState<string>("all");
+  const [statusScope, setStatusScope] =
+    React.useState<StudentStatusScope>("active");
+  const [dateFrom, setDateFrom] = React.useState("");
+  const [dateTo, setDateTo] = React.useState("");
+  const [exportFormat, setExportFormat] = React.useState<ExportFormat>("pdf");
   const [includeTeams, setIncludeTeams] = React.useState(true);
+  const [includeDailyLogs, setIncludeDailyLogs] = React.useState(true);
   const [filename, setFilename] = React.useState(defaultBase);
 
   const [prevOpen, setPrevOpen] = React.useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      setStatusScope("all");
-      setExportFormat("xlsx");
+      setReportPreset("complete");
+      setParticipationType("all");
+      setHackathonId("all");
+      setStatusScope("active");
+      setDateFrom("");
+      setDateTo("");
+      setExportFormat("pdf");
       setIncludeTeams(true);
+      setIncludeDailyLogs(true);
       setFilename(defaultBase);
     }
   }
 
-  const filteredRegistrations = React.useMemo(() => {
-    if (statusScope === "active") {
-      return registrations.filter((r) => r.registrationStatus !== "cancelled");
+  const hackathonOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const reg of registrations) {
+      if (reg.hackathon?.id && reg.hackathon.title) {
+        map.set(reg.hackathon.id, reg.hackathon.title);
+      }
     }
-    return registrations;
-  }, [registrations, statusScope]);
+    return Array.from(map.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [registrations]);
+
+  const classifiedFilteredRegistrations = React.useMemo(() => {
+    return registrations
+      .map((reg) => ({
+        reg,
+        ...classifyStudentRegistration(reg, teams, student.id),
+      }))
+      .filter(({ reg, participationKind }) => {
+        if (hackathonId !== "all" && reg.hackathonId !== hackathonId) {
+          return false;
+        }
+        if (
+          participationType !== "all" &&
+          participationKind !== participationType
+        ) {
+          return false;
+        }
+        if (statusScope === "active") {
+          if (reg.registrationStatus === "cancelled") return false;
+        } else if (statusScope !== "all" && reg.registrationStatus !== statusScope) {
+          return false;
+        }
+        if (dateFrom || dateTo) {
+          const regDay = toIsoCalendarDate(reg.registeredAt) ?? "";
+          if (dateFrom && regDay < dateFrom) return false;
+          if (dateTo && regDay > dateTo) return false;
+        }
+        return true;
+      });
+  }, [
+    registrations,
+    teams,
+    student.id,
+    hackathonId,
+    participationType,
+    statusScope,
+    dateFrom,
+    dateTo,
+  ]);
+
+  const matchingDailyLogs = React.useMemo(() => {
+    const seenIds = new Set<string>();
+    const collected: Array<{
+      log: DailyCheckinRecord;
+      participationKind: "solo" | "team";
+      teamDisplayName: string | null;
+    }> = [];
+
+    for (const { reg, participationKind, team, teamDisplayName } of classifiedFilteredRegistrations) {
+      const logs = listCheckinsForRegistration(
+        dailyCheckins,
+        reg.hackathonId,
+        student.id,
+        team?.id ?? null,
+      );
+      for (const log of logs) {
+        if (seenIds.has(log.id)) continue;
+        if (dateFrom && log.checkinDate < dateFrom) continue;
+        if (dateTo && log.checkinDate > dateTo) continue;
+        seenIds.add(log.id);
+        collected.push({ log, participationKind, teamDisplayName });
+      }
+    }
+
+    return collected.sort((a, b) =>
+      b.log.checkinDate.localeCompare(a.log.checkinDate),
+    );
+  }, [classifiedFilteredRegistrations, dailyCheckins, student.id, dateFrom, dateTo]);
+
+  const matchingTeams = React.useMemo(() => {
+    const allowedHackathons = new Set(
+      classifiedFilteredRegistrations.map((item) => item.reg.hackathonId),
+    );
+    return teams.filter((team) => {
+      if (hackathonId !== "all" && team.hackathonId !== hackathonId) return false;
+      if (participationType === "solo") return false;
+      return allowedHackathons.size === 0 || allowedHackathons.has(team.hackathonId);
+    });
+  }, [teams, classifiedFilteredRegistrations, hackathonId, participationType]);
+
+  const hasInvalidDateRange = Boolean(dateFrom && dateTo) && dateFrom > dateTo;
+
+  const canSubmit =
+    !hasInvalidDateRange &&
+    (reportPreset === "daily_logs"
+      ? matchingDailyLogs.length > 0
+      : classifiedFilteredRegistrations.length > 0);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (filteredRegistrations.length === 0) return;
+    if (!canSubmit) return;
 
-    const sheets: ExportTableSection[] = [
-      {
-        name: "My Registrations",
+    const sheets: ExportTableSection[] = [];
+
+    if (reportPreset !== "daily_logs") {
+      sheets.push({
+        name: "Participation Summary",
         headers: [
           "S.No",
-          "Student ID",
-          "Student Name",
-          "Register No.",
-          "Department",
+          "Type",
           "Competition",
+          "Team Name",
+          "Project Guide",
+          "Reg. Status",
+          "PPT Status",
+          "Latest Project Status",
           "Event Start Date",
           "Event End Date",
-          "Mode",
-          "Team",
-          "Project Guide",
-          "Status",
           "Reg. Start Date",
           "Reg. End Date",
           "Registered Date",
         ],
-        rows: filteredRegistrations.map((entry, idx) => [
-          idx + 1,
-          student.studentUid || "—",
-          student.fullName,
-          student.registerNumber,
-          entry.departmentSnapshot || student.department,
-          entry.hackathon?.title ?? "Competition",
-          entry.hackathon?.eventStartDate
-            ? formatShortDate(entry.hackathon.eventStartDate)
-            : "—",
-          entry.hackathon?.eventEndDate
-            ? formatShortDate(entry.hackathon.eventEndDate)
-            : "—",
-          entry.hackathon?.mode ?? "—",
-          entry.teamName ?? "Solo",
-          entry.projectGuide?.fullName ?? "—",
-          entry.registrationStatus,
-          entry.hackathon?.registrationStart
-            ? formatShortDate(entry.hackathon.registrationStart)
-            : "—",
-          entry.hackathon?.registrationDeadline
-            ? formatShortDate(entry.hackathon.registrationDeadline)
-            : "—",
-          formatShortDate(entry.registeredAt),
-        ]),
-      },
-    ];
+        rows: classifiedFilteredRegistrations.map(
+          ({ reg, participationKind, team, teamDisplayName }, idx) => {
+            const logs = listCheckinsForRegistration(
+              dailyCheckins,
+              reg.hackathonId,
+              student.id,
+              team?.id ?? null,
+            );
+            const latest = logs[0];
+            const projectStatusSummary = latest
+              ? latest.projectStage && latest.writtenStatement
+                ? `${formatProjectStageLabel(latest.projectStage)} — ${latest.writtenStatement}`
+                : latest.projectStage
+                  ? formatProjectStageLabel(latest.projectStage)
+                  : latest.writtenStatement || "—"
+              : "No update yet";
 
-    if (includeTeams && teams.length > 0) {
+            return [
+              idx + 1,
+              participationKind === "team" ? "Team" : "Solo",
+              reg.hackathon?.title ?? "Competition",
+              teamDisplayName ?? "Solo",
+              reg.projectGuide?.fullName ?? "—",
+              reg.registrationStatus,
+              latest ? formatPptStatusLabel(latest.pptStatus, true) : "Pending",
+              projectStatusSummary,
+              reg.hackathon?.eventStartDate
+                ? formatShortDate(reg.hackathon.eventStartDate)
+                : "—",
+              reg.hackathon?.eventEndDate
+                ? formatShortDate(reg.hackathon.eventEndDate)
+                : "—",
+              reg.hackathon?.registrationStart
+                ? formatShortDate(reg.hackathon.registrationStart)
+                : "—",
+              reg.hackathon?.registrationDeadline
+                ? formatShortDate(reg.hackathon.registrationDeadline)
+                : "—",
+              formatShortDate(reg.registeredAt),
+            ];
+          },
+        ),
+      });
+    }
+
+    if (
+      (reportPreset === "daily_logs" ||
+        (reportPreset === "complete" && includeDailyLogs)) &&
+      matchingDailyLogs.length > 0
+    ) {
+      sheets.push({
+        name: "Daily PPT & Progress",
+        headers: [
+          "S.No",
+          "Date",
+          "Competition",
+          "Type",
+          "Team Name",
+          "PPT Confirmed",
+          "Project Stage",
+          "Written Statement",
+          "Updated By",
+        ],
+        rows: matchingDailyLogs.map(
+          ({ log, participationKind, teamDisplayName }, idx) => [
+            idx + 1,
+            formatShortDate(log.checkinDate),
+            log.hackathonTitle,
+            participationKind === "team" ? "Team" : "Solo",
+            log.teamName ?? teamDisplayName ?? "Solo",
+            formatPptStatusLabel(log.pptStatus, true),
+            log.projectStage ? formatProjectStageLabel(log.projectStage) : "—",
+            log.writtenStatement ?? "—",
+            log.updatedByName || log.submittedByName,
+          ],
+        ),
+      });
+    }
+
+    if (
+      reportPreset === "complete" &&
+      includeTeams &&
+      matchingTeams.length > 0
+    ) {
       sheets.push({
         name: "My Teams",
         headers: [
@@ -132,7 +308,7 @@ export function StudentRegistrationExportModal({
           "Members",
           "Created Date",
         ],
-        rows: teams.map((team) => [
+        rows: matchingTeams.map((team) => [
           team.name,
           team.hackathonTitle,
           team.status === "locked" ? "Locked" : "Forming",
@@ -152,13 +328,13 @@ export function StudentRegistrationExportModal({
       format: exportFormat,
       sections: sheets,
       pdfOptions: {
-        title: `${student.fullName} - Registration Record`,
-        subtitle: `ID: ${student.studentUid || student.registerNumber} | ${student.department} (${student.academicYear})`,
+        title: `${student.fullName} - Hackathon Participation Report`,
+        subtitle: `ID: ${student.studentUid || student.registerNumber} | ${student.department} (${student.academicYear}) | Scope: ${participationType.toUpperCase()} · ${statusScope}`,
         generatedBy: `Student Portal (${student.registerNumber})`,
       },
     });
     onExported({
-      registrationCount: filteredRegistrations.length,
+      registrationCount: classifiedFilteredRegistrations.length,
       filename: result.filesLabel,
     });
     onClose();
@@ -168,54 +344,154 @@ export function StudentRegistrationExportModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      ariaLabel="Download My Registrations Excel or PDF Copy"
-      maxWidthClassName="max-w-md"
+      ariaLabel="Download Hackathon Participation Report"
+      maxWidthClassName="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
+      <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
         <div className="pr-8 border-b border-border pb-3.5 space-y-1">
           <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
             <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-            Excel (.xlsx) &amp; PDF (.pdf) Copy
+            Participation Report · PDF &amp; Excel
           </div>
           <h2 className="font-serif text-xl font-medium text-primary">
-            Download Registration Copy
+            Download Participation Report
           </h2>
           <p className="text-xs text-secondary-text">
-            Export your personal competition registrations and team details.
+            Filter Solo or Team participations, competition scope, and daily PPT/status check-ins in one simple report.
           </p>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           <ExportFormatSelector value={exportFormat} onChange={setExportFormat} />
-          <Select
-            label="Registrations to Include"
-            options={[
-              { value: "all", label: "All registrations (including cancelled)" },
-              { value: "active", label: "Active & completed only" },
-            ]}
-            value={statusScope}
-            onChange={(e) => setStatusScope(e.target.value as "all" | "active")}
-          />
 
-          {teams.length > 0 && (
-            <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30">
-              <input
-                id="export-include-my-teams"
-                name="includeTeams"
-                type="checkbox"
-                checked={includeTeams}
-                onChange={(e) => setIncludeTeams(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-accent cursor-pointer"
-              />
-              <span>
-                <span className="block font-medium text-primary">
-                  Include My Teams sheet
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label="Report Type"
+              options={[
+                {
+                  value: "complete",
+                  label: "Complete Participation Report",
+                },
+                {
+                  value: "registrations",
+                  label: "Registrations Summary Only",
+                },
+                {
+                  value: "daily_logs",
+                  label: "Daily PPT & Project Logs Only",
+                },
+              ]}
+              value={reportPreset}
+              onChange={(e) =>
+                setReportPreset(e.target.value as StudentReportPreset)
+              }
+            />
+
+            <Select
+              label="Participation Type"
+              options={[
+                { value: "all", label: "All (Solo & Team)" },
+                { value: "solo", label: "Solo only" },
+                { value: "team", label: "Team only" },
+              ]}
+              value={participationType}
+              onChange={(e) =>
+                setParticipationType(
+                  e.target.value as StudentParticipationTypeScope,
+                )
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label="Competition"
+              options={[
+                { value: "all", label: "All competitions" },
+                ...hackathonOptions,
+              ]}
+              value={hackathonId}
+              onChange={(e) => setHackathonId(e.target.value)}
+            />
+
+            <Select
+              label="Registration Status"
+              options={[
+                { value: "active", label: "Active & completed only" },
+                { value: "registered", label: "Registered only" },
+                { value: "completed", label: "Completed only" },
+                { value: "all", label: "All (including cancelled)" },
+              ]}
+              value={statusScope}
+              onChange={(e) =>
+                setStatusScope(e.target.value as StudentStatusScope)
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="From Date (Optional)"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+            <Input
+              label="To Date (Optional)"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              error={
+                hasInvalidDateRange
+                  ? "End date must be on or after start date."
+                  : undefined
+              }
+            />
+          </div>
+
+          {reportPreset === "complete" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30">
+                <input
+                  id="export-include-daily-logs"
+                  name="includeDailyLogs"
+                  type="checkbox"
+                  checked={includeDailyLogs}
+                  onChange={(e) => setIncludeDailyLogs(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-accent cursor-pointer"
+                />
+                <span>
+                  <span className="block font-medium text-primary">
+                    Daily PPT &amp; Status Logs
+                  </span>
+                  <span className="text-secondary-text tabular-nums">
+                    {matchingDailyLogs.length} check-ins
+                  </span>
                 </span>
-                <span className="text-secondary-text tabular-nums">
-                  {teams.length} {teams.length === 1 ? "team" : "teams"}
-                </span>
-              </span>
-            </label>
+              </label>
+
+              {matchingTeams.length > 0 && (
+                <label className="flex items-start gap-2.5 rounded-md border border-border bg-background/60 px-3 py-2.5 text-xs cursor-pointer hover:border-primary/30">
+                  <input
+                    id="export-include-my-teams"
+                    name="includeTeams"
+                    type="checkbox"
+                    checked={includeTeams}
+                    onChange={(e) => setIncludeTeams(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-accent cursor-pointer"
+                  />
+                  <span>
+                    <span className="block font-medium text-primary">
+                      Include My Teams Roster
+                    </span>
+                    <span className="text-secondary-text tabular-nums">
+                      {matchingTeams.length}{" "}
+                      {matchingTeams.length === 1 ? "team" : "teams"}
+                    </span>
+                  </span>
+                </label>
+              )}
+            </div>
           )}
 
           <Input
@@ -226,10 +502,12 @@ export function StudentRegistrationExportModal({
           />
         </div>
 
-        <div className="rounded-md border border-border bg-muted/45 px-3.5 py-2.5 text-xs text-secondary-text flex items-center justify-between gap-2">
-          <span>Registrations included:</span>
+        <div className="rounded-md border border-border bg-muted/45 px-3.5 py-2.5 text-xs text-secondary-text flex flex-wrap items-center justify-between gap-2">
+          <span>Included in report:</span>
           <span className="font-mono font-medium text-primary tabular-nums">
-            {filteredRegistrations.length} entries
+            {reportPreset === "daily_logs"
+              ? `${matchingDailyLogs.length} daily check-ins`
+              : `${classifiedFilteredRegistrations.length} registrations · ${matchingDailyLogs.length} check-ins`}
           </span>
         </div>
 
@@ -241,7 +519,7 @@ export function StudentRegistrationExportModal({
             type="submit"
             variant="primary"
             size="sm"
-            disabled={filteredRegistrations.length === 0}
+            disabled={!canSubmit}
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             {getExportSubmitLabel(exportFormat)}

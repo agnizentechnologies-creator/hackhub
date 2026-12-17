@@ -18,10 +18,9 @@ import {
   User,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/shared/toast";
 import { cn, formatShortDate } from "@/lib/utils";
 import { useStudentAuth } from "@/features/auth/student-auth-context";
@@ -29,10 +28,8 @@ import { HackathonCard } from "@/features/hackathons/components/hackathon-card";
 import { HackathonDetailsDialog } from "@/features/hackathons/components/hackathon-details-dialog";
 import {
   COMPETITION_CATEGORIES,
-  formatProjectGuideOptionLabel,
   type Hackathon,
 } from "@/features/hackathons/types";
-import { getRegisteredHackathonByIdForStudent } from "@/features/hackathons/repository";
 import {
   useStudentProjectGuides,
   useStudentPublishedHackathons,
@@ -41,8 +38,14 @@ import {
   useStudentSavedHackathons,
   useToggleSavedHackathonMutation,
 } from "@/features/hackathons/use-hackathons";
-import { TeamManagementSection } from "@/features/teams/components/team-management-section";
 import { useMyTeams } from "@/features/teams/use-teams";
+import { useMyDailyCheckins } from "@/features/tracking/use-tracking";
+import {
+  classifyStudentRegistration,
+  findCheckinForRegistration,
+  getFollowUpDateBounds,
+  getLocalTodayIsoDate,
+} from "@/features/tracking/utils";
 import { StudentProfileSetup } from "./components/student-profile-setup";
 import { StudentRegistrationExportModal } from "./components/student-registration-export-modal";
 import { useStudentActivity } from "./use-student-activity";
@@ -97,6 +100,9 @@ export function StudentDashboard() {
   const { data: myTeams = [] } = useMyTeams(
     Boolean(isAuthenticated && isProfileComplete && profile?.id),
   );
+  const { data: dailyCheckins = [] } = useMyDailyCheckins(
+    Boolean(isAuthenticated && isProfileComplete && profile?.id),
+  );
   const { data: projectGuides = [] } = useStudentProjectGuides();
   const { registerMutation, cancelMutation, updateProjectGuideMutation } =
     useStudentRegistrationMutations();
@@ -104,59 +110,43 @@ export function StudentDashboard() {
   const [quickSearch, setQuickSearch] = React.useState("");
   const [selectedHackathon, setSelectedHackathon] = React.useState<Hackathon | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
-  const [updatingGuideRegId, setUpdatingGuideRegId] = React.useState<string | null>(
-    null,
-  );
 
-  const projectGuideOptions = React.useMemo(
+  const todayIso = getLocalTodayIsoDate();
+  const soloCount = React.useMemo(
     () =>
-      projectGuides.map((guide) => ({
-        value: guide.id,
-        label: formatProjectGuideOptionLabel(guide),
-      })),
-    [projectGuides],
+      registrations.filter(
+        (reg) =>
+          classifyStudentRegistration(reg, myTeams, profile?.id).participationKind ===
+          "solo",
+      ).length,
+    [registrations, myTeams, profile?.id],
   );
-
-  const handleSelectProjectGuide = async (
-    registrationId: string,
-    projectGuideId: string | null,
-  ) => {
-    setUpdatingGuideRegId(registrationId);
-    try {
-      await updateProjectGuideMutation.mutateAsync({
-        registrationId,
-        projectGuideId,
-      });
-    } finally {
-      setUpdatingGuideRegId((prev) => (prev === registrationId ? null : prev));
-    }
-  };
-
-  const handleManageRegisteredHackathon = async (hackathonId: string) => {
-    const existing = hackathonsById.get(hackathonId);
-    if (existing) {
-      setSelectedHackathon(existing);
-      return;
-    }
-    const fetched = await getRegisteredHackathonByIdForStudent(hackathonId);
-    if (fetched) {
-      setSelectedHackathon(fetched);
-      return;
-    }
-    toast({
-      variant: "danger",
-      title: "Unable to open competition details",
-      description: "Please refresh and try again.",
-    });
-  };
+  const teamEntryCount = registrations.length - soloCount;
+  const pendingTodayCount = React.useMemo(
+    () =>
+      registrations.filter((reg) => {
+        if (reg.registrationStatus !== "registered") return false;
+        const { team } = classifyStudentRegistration(reg, myTeams, profile?.id);
+        const bounds = getFollowUpDateBounds(
+          reg.registeredAt,
+          reg.hackathon?.eventStartDate,
+          reg.hackathon?.eventEndDate,
+          todayIso,
+        );
+        if (!bounds.canLogToday) return false;
+        return !findCheckinForRegistration(
+          dailyCheckins,
+          reg,
+          team?.id ?? null,
+          todayIso,
+        );
+      }).length,
+    [registrations, myTeams, dailyCheckins, profile?.id, todayIso],
+  );
 
   const savedHackathonsList = React.useMemo(
     () => hackathons.filter((item) => savedIds.has(item.id)),
     [hackathons, savedIds],
-  );
-  const hackathonsById = React.useMemo(
-    () => new Map(hackathons.map((item) => [item.id, item])),
-    [hackathons],
   );
 
   const isEditingProfile = searchParams.get("editProfile") === "1";
@@ -322,8 +312,7 @@ export function StudentDashboard() {
         {[
           { href: "#profile", label: "Student Dossier" },
           { href: "#discover", label: "Discover" },
-          { href: "#participation", label: "My Registrations" },
-          { href: "#teams", label: "My Teams" },
+          { href: "#participation", label: "Tracking Overview" },
           { href: "#saved", label: "Saved" },
           { href: "#notifications", label: "Notifications" },
         ].map((item) => (
@@ -712,29 +701,38 @@ export function StudentDashboard() {
             )}
           </section>
 
-          {/* My Registrations (with Excel Export Modal Form) */}
+          {/* Participation & Daily Follow-Up Hub */}
           <Card id="participation" padding="none" className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/45 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-accent" aria-hidden="true" />
                 <h2 className="text-base font-semibold text-primary">
-                  My Registrations
+                  My Tracking &amp; Participation
                 </h2>
                 <span className="font-mono text-xs text-secondary-text tabular-nums">
                   ({registrations.length})
                 </span>
               </div>
-              {registrations.length > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsExportModalOpen(true)}
+              <div className="flex flex-wrap items-center gap-2">
+                {registrations.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsExportModalOpen(true)}
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    Participation Report
+                  </Button>
+                )}
+                <Link
+                  to="/tracking"
+                  className={getButtonClassName({ variant: "primary", size: "sm" })}
                 >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  Export Excel / PDF
-                </Button>
-              )}
+                  Open My Tracking
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
 
             {isRegistrationsLoading ? (
@@ -763,213 +761,85 @@ export function StudentDashboard() {
                   Retry
                 </Button>
               </div>
-            ) : registrations.length > 0 ? (
-              <>
-                {/* Mobile Stacked List */}
-                <ul className="divide-y divide-dashed divide-border sm:hidden">
-                  {registrations.map((entry) => {
-                    return (
-                      <li key={entry.id} className="p-4 space-y-2 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-semibold text-primary leading-snug">
-                            {entry.hackathon?.title ?? "Competition"}
-                          </p>
-                          <Badge
-                            variant={
-                              entry.registrationStatus === "registered"
-                                ? "success"
-                                : entry.registrationStatus === "cancelled"
-                                ? "danger"
-                                : entry.registrationStatus === "completed"
-                                ? "primary"
-                                : "warning"
-                            }
-                          >
-                            {entry.registrationStatus}
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-secondary-text">
-                          <span>Team: {entry.teamName ?? "Solo"}</span>
-                          <span className="font-mono text-[11px]">
-                            Registered {formatShortDate(entry.registeredAt)}
-                          </span>
-                          {entry.hackathon?.registrationDeadline && (
-                            <span className="font-mono text-[11px]">
-                              Due {formatShortDate(entry.hackathon.registrationDeadline)}
-                            </span>
-                          )}
-                        </div>
-                        {entry.registrationStatus !== "cancelled" ? (
-                          <div className="pt-1">
-                            <Select
-                              label="Project Guide"
-                              aria-label={`Select project guide for ${entry.hackathon?.title ?? "registration"}`}
-                              value={entry.projectGuideId ?? ""}
-                              disabled={
-                                projectGuides.length === 0 ||
-                                updatingGuideRegId === entry.id
-                              }
-                              options={
-                                projectGuides.length > 0
-                                  ? [
-                                      { value: "", label: "Select project guide..." },
-                                      ...projectGuideOptions,
-                                    ]
-                                  : [{ value: "", label: "No guides added yet" }]
-                              }
-                              onChange={(e) => {
-                                handleSelectProjectGuide(
-                                  entry.id,
-                                  e.target.value || null,
-                                ).catch(() => undefined);
-                              }}
-                            />
-                          </div>
-                        ) : (
-                          <p className="text-secondary-text">
-                            Project Guide: {entry.projectGuide?.fullName ?? "—"}
-                          </p>
-                        )}
-                        <div className="pt-1">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="w-full"
-                            onClick={() => {
-                              handleManageRegisteredHackathon(entry.hackathonId).catch(
-                                () => undefined,
-                              );
-                            }}
-                          >
-                            Manage Registration
-                          </Button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                {/* Desktop Table */}
-                <div className="hidden sm:block overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-border bg-background/60 font-mono text-[11px] uppercase tracking-wider text-secondary-text">
-                        <th className="py-2.5 px-5 font-medium">Competition</th>
-                        <th className="py-2.5 px-3 font-medium">Status</th>
-                        <th className="py-2.5 px-3 font-medium">Team</th>
-                        <th className="py-2.5 px-3 font-medium">Project Guide</th>
-                        <th className="py-2.5 px-3 font-medium">Deadline</th>
-                        <th className="py-2.5 px-3 font-medium">Registered</th>
-                        <th className="py-2.5 px-5 font-medium text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-dashed divide-border">
-                      {registrations.map((entry) => {
-                        return (
-                          <tr key={entry.id} className="hover:bg-background/60 transition-colors">
-                            <td className="py-3 px-5 font-medium text-primary">
-                              {entry.hackathon?.title ?? "Competition"}
-                            </td>
-                            <td className="py-3 px-3">
-                              <Badge
-                                variant={
-                                  entry.registrationStatus === "registered"
-                                    ? "success"
-                                    : entry.registrationStatus === "cancelled"
-                                    ? "danger"
-                                    : entry.registrationStatus === "completed"
-                                    ? "primary"
-                                    : "warning"
-                                }
-                              >
-                                {entry.registrationStatus}
-                              </Badge>
-                            </td>
-                            <td className="py-3 px-3 text-secondary-text">
-                              {entry.teamName ?? "Solo"}
-                            </td>
-                            <td className="py-3 px-3 min-w-[190px]">
-                              {entry.registrationStatus !== "cancelled" ? (
-                                <Select
-                                  aria-label={`Project guide for ${entry.hackathon?.title ?? "registration"}`}
-                                  value={entry.projectGuideId ?? ""}
-                                  disabled={
-                                    projectGuides.length === 0 ||
-                                    updatingGuideRegId === entry.id
-                                  }
-                                  options={
-                                    projectGuides.length > 0
-                                      ? [
-                                          { value: "", label: "Select project guide..." },
-                                          ...projectGuideOptions,
-                                        ]
-                                      : [{ value: "", label: "No guides added yet" }]
-                                  }
-                                  className="h-8 text-xs"
-                                  onChange={(e) => {
-                                    handleSelectProjectGuide(
-                                      entry.id,
-                                      e.target.value || null,
-                                    ).catch(() => undefined);
-                                  }}
-                                />
-                              ) : (
-                                <span className="text-secondary-text">
-                                  {entry.projectGuide?.fullName ?? "—"}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 font-mono text-secondary-text tabular-nums">
-                              {entry.hackathon?.registrationDeadline
-                                ? formatShortDate(entry.hackathon.registrationDeadline)
-                                : "—"}
-                            </td>
-                            <td className="py-3 px-3 font-mono text-secondary-text tabular-nums">
-                              {formatShortDate(entry.registeredAt)}
-                            </td>
-                            <td className="py-3 px-5 text-right">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => {
-                                  handleManageRegisteredHackathon(entry.hackathonId).catch(
-                                    () => undefined,
-                                  );
-                                }}
-                              >
-                                Manage
-                              </Button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
             ) : (
-              <div className="p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded border border-dashed border-border bg-background/60 px-4 py-5">
-                  <p className="text-sm text-secondary-text">
-                    You have not registered for any hackathons yet.
-                  </p>
-                  <Link to="/hackathons" className="shrink-0">
-                    <Button type="button" variant="secondary" size="sm">
-                      Explore Hackathons
-                    </Button>
+              <div className="p-5 space-y-4">
+                {pendingTodayCount > 0 && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+                    <span>
+                      <strong>{pendingTodayCount}</strong> active{" "}
+                      {pendingTodayCount === 1 ? "competition needs" : "competitions need"} today&apos;s PPT confirmation &amp; project status check-in.
+                    </span>
+                    <Link
+                      to="/tracking"
+                      className="font-semibold text-accent hover:underline"
+                    >
+                      Submit Check-In →
+                    </Link>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <Link
+                    to="/tracking?tab=solo"
+                    className="rounded-lg border border-border bg-background/60 p-3.5 hover:border-accent/50 transition-colors space-y-1"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
+                      Solo Entries
+                    </p>
+                    <p className="font-serif text-2xl font-medium text-primary tabular-nums">
+                      {soloCount}
+                    </p>
+                    <p className="text-[11px] text-accent font-medium">
+                      View Solo Registrations →
+                    </p>
+                  </Link>
+
+                  <Link
+                    to="/tracking?tab=team"
+                    className="rounded-lg border border-border bg-background/60 p-3.5 hover:border-accent/50 transition-colors space-y-1"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
+                      Team Entries
+                    </p>
+                    <p className="font-serif text-2xl font-medium text-primary tabular-nums">
+                      {teamEntryCount}
+                    </p>
+                    <p className="text-[11px] text-accent font-medium">
+                      View Team Registrations →
+                    </p>
+                  </Link>
+
+                  <Link
+                    to="/tracking?tab=teams"
+                    className="rounded-lg border border-border bg-background/60 p-3.5 hover:border-accent/50 transition-colors space-y-1"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-secondary-text">
+                      Team Formation
+                    </p>
+                    <p className="font-serif text-2xl font-medium text-primary tabular-nums">
+                      {myTeams.length}
+                    </p>
+                    <p className="text-[11px] text-accent font-medium">
+                      Manage Invites &amp; Squads →
+                    </p>
                   </Link>
                 </div>
+
+                {registrations.length === 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded border border-dashed border-border bg-background/60 px-4 py-4">
+                    <p className="text-xs text-secondary-text">
+                      You have not registered for any hackathons yet.
+                    </p>
+                    <Link to="/hackathons" className="shrink-0">
+                      <Button type="button" variant="secondary" size="sm">
+                        Explore Hackathons
+                      </Button>
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
           </Card>
-
-          {/* My Teams */}
-          <TeamManagementSection
-            studentId={profile.id}
-            eligibleHackathons={hackathons}
-          />
         </div>
       </div>
 
@@ -1005,6 +875,7 @@ export function StudentDashboard() {
         student={profile}
         registrations={registrations}
         teams={myTeams}
+        dailyCheckins={dailyCheckins}
         onExported={({ registrationCount, filename }) => {
           toast({
             variant: "success",

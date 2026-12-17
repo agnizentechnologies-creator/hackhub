@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   AlertCircle,
+  CalendarCheck,
   CheckCircle2,
   ClipboardCheck,
   Crown,
@@ -37,6 +38,15 @@ import {
   useAdminDeleteTeamMutation,
   useAdminDepartmentTeams,
 } from "@/features/teams/use-admin-teams";
+import { useAdminDepartmentDailyCheckins } from "@/features/tracking/use-tracking";
+import {
+  PPT_STATUS_BADGE_VARIANT,
+  type AdminDailyCheckinRecord,
+} from "@/features/tracking/types";
+import {
+  formatPptStatusLabel,
+  formatProjectStageLabel,
+} from "@/features/tracking/utils";
 import {
   ACADEMIC_YEARS,
   ALL_SEMESTERS,
@@ -44,6 +54,7 @@ import {
   type AcademicYear,
 } from "@/types/academic";
 import type { ColorVariant } from "@/types";
+import { AdminDailyFollowUpPanel } from "./components/admin-daily-followup-panel";
 import { ParticipationExportModal } from "./components/participation-export-modal";
 
 const REGISTRATION_STATUS_VARIANT: Record<RegistrationStatus, ColorVariant> = {
@@ -81,6 +92,14 @@ export function AdminParticipationPage() {
   const deleteTeamMutation = useAdminDeleteTeamMutation();
 
   const {
+    data: dailyCheckins = [],
+    isLoading: isDailyCheckinsLoading,
+    isError: isDailyCheckinsError,
+    error: dailyCheckinsError,
+    refetch: refetchDailyCheckins,
+  } = useAdminDepartmentDailyCheckins(isAdminAuthenticated);
+
+  const {
     data: projectGuides = [],
     isLoading: isGuidesLoading,
     isError: isGuidesError,
@@ -91,7 +110,7 @@ export function AdminParticipationPage() {
     useAdminProjectGuideMutations();
 
   const [activeTab, setActiveTab] = React.useState<
-    "registrations" | "teams" | "guides"
+    "registrations" | "followup" | "teams" | "guides"
   >("registrations");
   const [guideFullName, setGuideFullName] = React.useState("");
   const [guideDesignation, setGuideDesignation] = React.useState("");
@@ -314,9 +333,33 @@ export function AdminParticipationPage() {
     });
   }, [teams, search, hackathonFilter, yearFilter, semesterFilter]);
 
+  const latestCheckinByRegId = React.useMemo(() => {
+    const map = new Map<string, AdminDailyCheckinRecord>();
+    for (const reg of registrations) {
+      const matchedTeam =
+        teams.find(
+          (t) =>
+            t.hackathonId === reg.hackathonId &&
+            t.members.some((m) => m.studentId === reg.studentId),
+        ) ?? null;
+      const latest = dailyCheckins.find((c) => {
+        if (c.hackathonId !== reg.hackathonId) return false;
+        if (matchedTeam && c.teamId === matchedTeam.id) return true;
+        return (
+          c.soloStudentId === reg.studentId || c.submittedBy === reg.studentId
+        );
+      });
+      if (latest) {
+        map.set(reg.id, latest);
+      }
+    }
+    return map;
+  }, [registrations, teams, dailyCheckins]);
+
   const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
 
-  const canExportExcel = registrations.length > 0 || teams.length > 0;
+  const canExportExcel =
+    registrations.length > 0 || teams.length > 0 || dailyCheckins.length > 0;
 
   return (
     <section className="space-y-5">
@@ -357,6 +400,18 @@ export function AdminParticipationPage() {
           >
             <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
             Student Registrations ({filteredRegistrations.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("followup")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              activeTab === "followup"
+                ? "bg-accent text-white"
+                : "text-secondary-text hover:text-primary"
+            }`}
+          >
+            <CalendarCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            Daily Follow-Up ({dailyCheckins.length})
           </button>
           <button
             type="button"
@@ -590,6 +645,22 @@ export function AdminParticipationPage() {
                       <p className="text-xs font-medium text-primary">
                         {reg.hackathon?.title ?? "Competition"}
                       </p>
+                      {(() => {
+                        const latest = latestCheckinByRegId.get(reg.id);
+                        if (!latest) return null;
+                        return (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <Badge variant={PPT_STATUS_BADGE_VARIANT[latest.pptStatus]}>
+                              {formatPptStatusLabel(latest.pptStatus, true)}
+                            </Badge>
+                            <span className="text-secondary-text truncate">
+                              {latest.projectStage
+                                ? formatProjectStageLabel(latest.projectStage)
+                                : latest.writtenStatement}
+                            </span>
+                          </div>
+                        );
+                      })()}
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary-text pt-1 border-t border-border">
                         <span>Team: {reg.teamName ?? "Solo"}</span>
                         <span>
@@ -637,6 +708,7 @@ export function AdminParticipationPage() {
                           <th className="py-3 px-3 font-semibold">Competition</th>
                           <th className="py-3 px-3 font-semibold">Team</th>
                           <th className="py-3 px-3 font-semibold">Project Guide</th>
+                          <th className="py-3 px-3 font-semibold">PPT &amp; Progress</th>
                           <th className="py-3 px-3 font-semibold">Status</th>
                           <th className="py-3 px-3 font-semibold">Registered</th>
                           <th className="py-3 px-4 font-semibold text-right">Actions</th>
@@ -688,6 +760,34 @@ export function AdminParticipationPage() {
                               ) : (
                                 <span className="font-normal text-secondary-text">—</span>
                               )}
+                            </td>
+                            <td className="py-3 px-3">
+                              {(() => {
+                                const latest = latestCheckinByRegId.get(reg.id);
+                                if (!latest) {
+                                  return (
+                                    <span className="text-secondary-text">
+                                      No check-in yet
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <div className="space-y-0.5 max-w-[180px]">
+                                    <Badge
+                                      variant={
+                                        PPT_STATUS_BADGE_VARIANT[latest.pptStatus]
+                                      }
+                                    >
+                                      {formatPptStatusLabel(latest.pptStatus, true)}
+                                    </Badge>
+                                    <p className="text-[11px] text-secondary-text truncate">
+                                      {latest.projectStage
+                                        ? formatProjectStageLabel(latest.projectStage)
+                                        : latest.writtenStatement}
+                                    </p>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="py-3 px-3">
                               <Badge variant={REGISTRATION_STATUS_VARIANT[reg.registrationStatus]}>
@@ -760,6 +860,22 @@ export function AdminParticipationPage() {
             ))}
           </div>
         )
+      ) : activeTab === "followup" ? (
+        <AdminDailyFollowUpPanel
+          registrations={registrations}
+          teams={teams}
+          dailyCheckins={dailyCheckins}
+          isLoading={isDailyCheckinsLoading || isRegsLoading || isTeamsLoading}
+          isError={isDailyCheckinsError}
+          error={dailyCheckinsError}
+          onRefresh={() => {
+            refetchDailyCheckins().catch(() => undefined);
+          }}
+          search={search}
+          hackathonFilter={hackathonFilter}
+          yearFilter={yearFilter}
+          semesterFilter={semesterFilter}
+        />
       ) : activeTab === "teams" ? (
         isTeamsLoading ? (
         <Card padding="lg" className="text-center text-sm text-secondary-text">
@@ -1128,6 +1244,7 @@ export function AdminParticipationPage() {
         departmentCode={adminDepartment?.code ?? "dept"}
         registrations={registrations}
         teams={teams}
+        dailyCheckins={dailyCheckins}
         hackathonOptions={hackathonOptions}
         initialHackathonId={hackathonFilter}
         initialStatusFilter={statusFilter}

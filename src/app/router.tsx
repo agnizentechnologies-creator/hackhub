@@ -38,6 +38,11 @@ const StudentDashboard = React.lazy(() =>
     default: m.StudentDashboard,
   })),
 );
+const StudentTrackingPage = React.lazy(() =>
+  import("@/features/tracking/student-tracking.page").then((m) => ({
+    default: m.StudentTrackingPage,
+  })),
+);
 const PrivacyPolicyPage = React.lazy(() =>
   import("@/features/legal/legal-pages").then((m) => ({
     default: m.PrivacyPolicyPage,
@@ -91,7 +96,10 @@ const routes = [
       { path: "reset-password", element: withSuspense(<ResetPassword />) },
       {
         element: <RequireStudentAuth />,
-        children: [{ path: "dashboard", element: withSuspense(<StudentDashboard />) }],
+        children: [
+          { path: "dashboard", element: withSuspense(<StudentDashboard />) },
+          { path: "tracking", element: withSuspense(<StudentTrackingPage />) },
+        ],
       },
     ],
   },

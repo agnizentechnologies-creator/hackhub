@@ -25,7 +25,7 @@ const PUBLIC_NAV_LINKS = [
 const STUDENT_NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/hackathons", label: "Explore Hackathons" },
-  { href: "/dashboard#participation", label: "My Tracking" },
+  { href: "/tracking", label: "My Tracking" },
 ];
 
 export function Navbar() {
@@ -80,7 +80,7 @@ export function Navbar() {
       id: "my-tracking",
       label: "My Tracking",
       icon: <ClipboardList className="w-4 h-4" />,
-      onClick: () => navigate("/dashboard#participation"),
+      onClick: () => navigate("/tracking"),
     },
     {
       id: "logout",

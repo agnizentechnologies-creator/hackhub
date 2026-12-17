@@ -2,6 +2,11 @@ import type { ExportTableSection } from "@/lib/export-utils";
 import { formatShortDate } from "@/lib/utils";
 import type { AdminRegistrationRecord } from "@/features/hackathons/types";
 import type { HackathonTeam, TeamMember } from "@/features/teams/types";
+import type { AdminDailyCheckinRecord } from "@/features/tracking/types";
+import {
+  formatPptStatusLabel,
+  formatProjectStageLabel,
+} from "@/features/tracking/utils";
 
 export type ExportTemplate = "full" | "attendance";
 export type TeamGroupingMode = "grouped" | "individual";
@@ -11,18 +16,21 @@ export interface ParticipationExportBuildInput {
   registrations: readonly AdminRegistrationRecord[];
   teams: readonly HackathonTeam[];
   allTeams: readonly HackathonTeam[];
+  dailyCheckins?: readonly AdminDailyCheckinRecord[];
   yearScope: string;
   semesterScope?: string;
   template: ExportTemplate;
   teamGrouping: TeamGroupingMode;
   includeRegistrations: boolean;
   includeTeams: boolean;
+  includeDailyCheckins?: boolean;
 }
 
 export interface ParticipationExportBuildResult {
   sections: ExportTableSection[];
   registrationEntryCount: number;
   teamRowCount: number;
+  dailyCheckinCount: number;
 }
 
 interface ConsolidatedMemberLine {
@@ -227,12 +235,14 @@ export function buildParticipationExportSections(
     registrations,
     teams,
     allTeams,
+    dailyCheckins = [],
     yearScope,
     semesterScope = "all",
     template,
     teamGrouping,
     includeRegistrations,
     includeTeams,
+    includeDailyCheckins = false,
   } = input;
 
   const groupedEntries =
@@ -253,6 +263,8 @@ export function buildParticipationExportSections(
     teamGrouping === "grouped"
       ? teams.length
       : teams.reduce((total, team) => total + Math.max(1, team.members.length), 0);
+
+  const dailyCheckinCount = dailyCheckins.length;
 
   const sections: ExportTableSection[] = [];
 
@@ -574,9 +586,42 @@ export function buildParticipationExportSections(
     }
   }
 
+  if (includeDailyCheckins && dailyCheckins.length > 0) {
+    sections.push({
+      name: "Daily Progress & PPT",
+      headers: [
+        "S.No",
+        "Date",
+        "Competition",
+        "Team / Entry",
+        "Student / Updated By",
+        "Register No.",
+        "Year / Sem",
+        "PPT Confirmed?",
+        "Project Stage",
+        "Written Statement",
+      ],
+      rows: dailyCheckins.map((entry, idx) => [
+        idx + 1,
+        formatShortDate(entry.checkinDate),
+        entry.hackathonTitle,
+        entry.teamName ?? "Solo",
+        entry.teamName
+          ? `${entry.updatedByName || entry.submittedByName} (Team)`
+          : entry.studentName,
+        entry.registerNumber,
+        `Y${entry.academicYear} · S${entry.semester}`,
+        formatPptStatusLabel(entry.pptStatus, true),
+        entry.projectStage ? formatProjectStageLabel(entry.projectStage) : "—",
+        entry.writtenStatement ?? "—",
+      ]),
+    });
+  }
+
   return {
     sections,
     registrationEntryCount,
     teamRowCount,
+    dailyCheckinCount,
   };
 }

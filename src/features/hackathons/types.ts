@@ -226,6 +226,8 @@ export interface HackathonRegistrationRecord {
     registrationDeadline: string;
     eventStartDate: string;
     eventEndDate: string;
+    minTeamSize?: number;
+    maxTeamSize?: number;
     mode: CompetitionMode;
     status: HackathonStatus;
   } | null;
@@ -260,6 +262,8 @@ export interface AdminRegistrationRecord {
     registrationDeadline: string;
     eventStartDate: string;
     eventEndDate: string;
+    minTeamSize?: number;
+    maxTeamSize?: number;
     mode: CompetitionMode;
     status: HackathonStatus;
   } | null;

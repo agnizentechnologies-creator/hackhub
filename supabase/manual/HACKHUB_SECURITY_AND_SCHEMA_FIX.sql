@@ -477,6 +477,64 @@ CREATE INDEX IF NOT EXISTS idx_submissions_team_id
   ON public.submissions (team_id)
   WHERE team_id IS NOT NULL;
 
+-- 2J. Daily Progress & PPT Confirmation Check-Ins
+CREATE TABLE IF NOT EXISTS public.daily_checkins (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  hackathon_id uuid NOT NULL REFERENCES public.hackathons(id) ON DELETE CASCADE,
+  team_id uuid REFERENCES public.teams(id) ON DELETE CASCADE,
+  solo_student_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
+  submitted_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  department text NOT NULL CHECK (public.is_valid_department(department)),
+  checkin_date date NOT NULL,
+  ppt_status text NOT NULL CHECK (ppt_status IN ('submitted', 'in_progress', 'not_submitted')),
+  project_stage text CHECK (
+    project_stage IS NULL
+    OR project_stage IN (
+      'ideation',
+      'research_planning',
+      'ppt_design',
+      'development',
+      'testing',
+      'ready_for_demo',
+      'completed',
+      'blocked'
+    )
+  ),
+  written_statement text CHECK (
+    written_statement IS NULL
+    OR char_length(btrim(written_statement)) <= 2000
+  ),
+  created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+
+  CONSTRAINT daily_checkins_scope_xor CHECK (
+    (team_id IS NOT NULL AND solo_student_id IS NULL)
+    OR (team_id IS NULL AND solo_student_id IS NOT NULL)
+  ),
+  CONSTRAINT daily_checkins_response_required CHECK (
+    project_stage IS NOT NULL
+    OR nullif(pg_catalog.btrim(coalesce(written_statement, '')), '') IS NOT NULL
+  )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_checkins_unique_solo
+  ON public.daily_checkins (hackathon_id, solo_student_id, checkin_date)
+  WHERE team_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_checkins_unique_team
+  ON public.daily_checkins (hackathon_id, team_id, checkin_date)
+  WHERE team_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_daily_checkins_dept_date
+  ON public.daily_checkins (department, checkin_date DESC);
+CREATE INDEX IF NOT EXISTS idx_daily_checkins_hackathon_date
+  ON public.daily_checkins (hackathon_id, checkin_date DESC);
+CREATE INDEX IF NOT EXISTS idx_daily_checkins_team_id
+  ON public.daily_checkins (team_id)
+  WHERE team_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_daily_checkins_solo_student_id
+  ON public.daily_checkins (solo_student_id)
+  WHERE solo_student_id IS NOT NULL;
+
 -- ----------------------------------------------------------------------------
 -- 3. Trigger Functions, Security Helpers & RPCs
 -- ----------------------------------------------------------------------------
@@ -1959,6 +2017,356 @@ REVOKE ALL ON FUNCTION public.set_registration_project_guide(uuid, uuid) FROM PU
 REVOKE ALL ON FUNCTION public.set_registration_project_guide(uuid, uuid) FROM anon;
 GRANT EXECUTE ON FUNCTION public.set_registration_project_guide(uuid, uuid) TO authenticated;
 
+-- 3J. Daily Progress & PPT Confirmation RPCs
+CREATE OR REPLACE FUNCTION public.upsert_daily_checkin(
+  p_hackathon_id uuid,
+  p_checkin_date date,
+  p_ppt_status text,
+  p_project_stage text DEFAULT NULL,
+  p_written_statement text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_profile public.profiles%ROWTYPE;
+  v_hackathon public.hackathons%ROWTYPE;
+  v_reg public.registrations%ROWTYPE;
+  v_team_id uuid;
+  v_ppt text := pg_catalog.lower(pg_catalog.btrim(coalesce(p_ppt_status, '')));
+  v_stage text := nullif(pg_catalog.lower(pg_catalog.btrim(coalesce(p_project_stage, ''))), '');
+  v_statement text := nullif(pg_catalog.btrim(coalesce(p_written_statement, '')), '');
+  v_start_date date;
+  v_end_date date;
+  v_max_today date;
+  v_id uuid;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  IF p_checkin_date IS NULL THEN
+    RAISE EXCEPTION 'Check-in date is required.';
+  END IF;
+
+  IF v_ppt NOT IN ('submitted', 'in_progress', 'not_submitted') THEN
+    RAISE EXCEPTION 'Select whether PPT has been submitted or not.';
+  END IF;
+
+  IF v_stage IS NOT NULL AND v_stage NOT IN (
+    'ideation',
+    'research_planning',
+    'ppt_design',
+    'development',
+    'testing',
+    'ready_for_demo',
+    'completed',
+    'blocked'
+  ) THEN
+    RAISE EXCEPTION 'Invalid project status stage selected.';
+  END IF;
+
+  IF v_stage IS NULL AND v_statement IS NULL THEN
+    RAISE EXCEPTION 'Provide either a project status option or a written progress statement.';
+  END IF;
+
+  IF v_statement IS NOT NULL AND pg_catalog.char_length(v_statement) > 2000 THEN
+    RAISE EXCEPTION 'Written statement must be 2,000 characters or fewer.';
+  END IF;
+
+  SELECT * INTO v_profile FROM public.profiles WHERE id = v_uid;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Student profile is required before submitting check-ins.';
+  END IF;
+
+  SELECT * INTO v_hackathon FROM public.hackathons WHERE id = p_hackathon_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Hackathon not found.';
+  END IF;
+
+  IF v_hackathon.department <> v_profile.department THEN
+    RAISE EXCEPTION 'You can only update progress for hackathons in your department.';
+  END IF;
+
+  IF v_hackathon.status NOT IN ('published', 'registration_closed', 'completed') THEN
+    RAISE EXCEPTION 'Daily check-ins are only available for active or completed hackathons.';
+  END IF;
+
+  SELECT t.id INTO v_team_id
+  FROM public.teams t
+  JOIN public.team_members tm ON tm.team_id = t.id
+  WHERE t.hackathon_id = p_hackathon_id
+    AND tm.student_id = v_uid
+    AND tm.status = 'accepted'
+  LIMIT 1;
+
+  SELECT * INTO v_reg
+  FROM public.registrations r
+  WHERE r.hackathon_id = p_hackathon_id
+    AND r.student_id = v_uid
+    AND r.registration_status IN ('registered', 'completed')
+  LIMIT 1;
+
+  IF NOT FOUND AND v_team_id IS NOT NULL THEN
+    SELECT r.* INTO v_reg
+    FROM public.registrations r
+    JOIN public.team_members tm ON tm.student_id = r.student_id
+    WHERE tm.team_id = v_team_id
+      AND tm.status = 'accepted'
+      AND r.hackathon_id = p_hackathon_id
+      AND r.registration_status IN ('registered', 'completed')
+    ORDER BY r.registered_at ASC
+    LIMIT 1;
+  END IF;
+
+  IF v_reg.id IS NULL THEN
+    RAISE EXCEPTION 'An active registration is required before submitting daily progress check-ins.';
+  END IF;
+
+  v_start_date := LEAST(
+    (v_reg.registered_at AT TIME ZONE 'UTC')::date,
+    (v_reg.registered_at AT TIME ZONE 'Asia/Kolkata')::date,
+    (v_hackathon.event_start_date AT TIME ZONE 'UTC')::date
+  );
+  v_end_date := (v_hackathon.event_end_date AT TIME ZONE 'UTC')::date;
+  v_max_today := GREATEST(
+    (timezone('Asia/Kolkata', now()))::date,
+    (timezone('UTC', now()))::date
+  );
+
+  IF p_checkin_date > v_max_today THEN
+    RAISE EXCEPTION 'Daily check-ins cannot be logged for future dates.';
+  END IF;
+
+  IF p_checkin_date < v_start_date THEN
+    RAISE EXCEPTION 'Daily check-ins open starting %.', v_start_date;
+  END IF;
+
+  IF p_checkin_date > v_end_date THEN
+    RAISE EXCEPTION 'This hackathon ended on %.', v_end_date;
+  END IF;
+
+  IF v_team_id IS NOT NULL THEN
+    INSERT INTO public.daily_checkins (
+      hackathon_id,
+      team_id,
+      solo_student_id,
+      submitted_by,
+      updated_by,
+      department,
+      checkin_date,
+      ppt_status,
+      project_stage,
+      written_statement
+    )
+    VALUES (
+      p_hackathon_id,
+      v_team_id,
+      NULL,
+      v_uid,
+      v_uid,
+      v_hackathon.department,
+      p_checkin_date,
+      v_ppt,
+      v_stage,
+      v_statement
+    )
+    ON CONFLICT (hackathon_id, team_id, checkin_date)
+    WHERE team_id IS NOT NULL
+    DO UPDATE SET
+      ppt_status = EXCLUDED.ppt_status,
+      project_stage = EXCLUDED.project_stage,
+      written_statement = EXCLUDED.written_statement,
+      updated_by = v_uid,
+      updated_at = timezone('utc', now())
+    RETURNING id INTO v_id;
+  ELSE
+    INSERT INTO public.daily_checkins (
+      hackathon_id,
+      team_id,
+      solo_student_id,
+      submitted_by,
+      updated_by,
+      department,
+      checkin_date,
+      ppt_status,
+      project_stage,
+      written_statement
+    )
+    VALUES (
+      p_hackathon_id,
+      NULL,
+      v_uid,
+      v_uid,
+      v_uid,
+      v_hackathon.department,
+      p_checkin_date,
+      v_ppt,
+      v_stage,
+      v_statement
+    )
+    ON CONFLICT (hackathon_id, solo_student_id, checkin_date)
+    WHERE team_id IS NULL
+    DO UPDATE SET
+      ppt_status = EXCLUDED.ppt_status,
+      project_stage = EXCLUDED.project_stage,
+      written_statement = EXCLUDED.written_statement,
+      updated_by = v_uid,
+      updated_at = timezone('utc', now())
+    RETURNING id INTO v_id;
+  END IF;
+
+  RETURN v_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_daily_checkin(uuid, date, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.upsert_daily_checkin(uuid, date, text, text, text) FROM anon;
+GRANT EXECUTE ON FUNCTION public.upsert_daily_checkin(uuid, date, text, text, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_my_daily_checkins()
+RETURNS TABLE (
+  id uuid,
+  hackathon_id uuid,
+  hackathon_title text,
+  team_id uuid,
+  team_name text,
+  solo_student_id uuid,
+  submitted_by uuid,
+  submitted_by_name text,
+  updated_by uuid,
+  updated_by_name text,
+  department text,
+  checkin_date date,
+  ppt_status text,
+  project_stage text,
+  written_statement text,
+  created_at timestamptz,
+  updated_at timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT
+    dc.id,
+    dc.hackathon_id,
+    h.title AS hackathon_title,
+    dc.team_id,
+    t.name AS team_name,
+    dc.solo_student_id,
+    dc.submitted_by,
+    sp.full_name AS submitted_by_name,
+    dc.updated_by,
+    up.full_name AS updated_by_name,
+    dc.department,
+    dc.checkin_date,
+    dc.ppt_status,
+    dc.project_stage,
+    dc.written_statement,
+    dc.created_at,
+    dc.updated_at
+  FROM public.daily_checkins dc
+  JOIN public.hackathons h ON h.id = dc.hackathon_id
+  LEFT JOIN public.teams t ON t.id = dc.team_id
+  JOIN public.profiles sp ON sp.id = dc.submitted_by
+  LEFT JOIN public.profiles up ON up.id = dc.updated_by
+  WHERE auth.uid() IS NOT NULL
+    AND (
+      dc.solo_student_id = auth.uid()
+      OR (
+        dc.team_id IS NOT NULL
+        AND EXISTS (
+          SELECT 1
+          FROM public.team_members tm
+          WHERE tm.team_id = dc.team_id
+            AND tm.student_id = auth.uid()
+            AND tm.status = 'accepted'
+        )
+      )
+    )
+  ORDER BY dc.checkin_date DESC, dc.updated_at DESC;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_my_daily_checkins() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_my_daily_checkins() FROM anon;
+GRANT EXECUTE ON FUNCTION public.get_my_daily_checkins() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_department_daily_checkins_for_admin()
+RETURNS TABLE (
+  id uuid,
+  hackathon_id uuid,
+  hackathon_title text,
+  team_id uuid,
+  team_name text,
+  solo_student_id uuid,
+  student_name text,
+  register_number text,
+  student_uid text,
+  academic_year smallint,
+  semester smallint,
+  submitted_by uuid,
+  submitted_by_name text,
+  updated_by uuid,
+  updated_by_name text,
+  department text,
+  checkin_date date,
+  ppt_status text,
+  project_stage text,
+  written_statement text,
+  created_at timestamptz,
+  updated_at timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT
+    dc.id,
+    dc.hackathon_id,
+    h.title AS hackathon_title,
+    dc.team_id,
+    t.name AS team_name,
+    dc.solo_student_id,
+    coalesce(solo_p.full_name, sp.full_name) AS student_name,
+    coalesce(solo_p.register_number, sp.register_number) AS register_number,
+    coalesce(solo_p.student_uid, sp.student_uid) AS student_uid,
+    coalesce(solo_p.academic_year, sp.academic_year) AS academic_year,
+    coalesce(solo_p.semester, sp.semester) AS semester,
+    dc.submitted_by,
+    sp.full_name AS submitted_by_name,
+    dc.updated_by,
+    up.full_name AS updated_by_name,
+    dc.department,
+    dc.checkin_date,
+    dc.ppt_status,
+    dc.project_stage,
+    dc.written_statement,
+    dc.created_at,
+    dc.updated_at
+  FROM public.daily_checkins dc
+  JOIN public.admin_profiles ap
+    ON ap.id = auth.uid()
+   AND ap.is_active = true
+   AND ap.role IN ('super_admin', 'admin', 'moderator')
+   AND ap.department = dc.department
+  JOIN public.hackathons h ON h.id = dc.hackathon_id
+  LEFT JOIN public.teams t ON t.id = dc.team_id
+  LEFT JOIN public.profiles solo_p ON solo_p.id = dc.solo_student_id
+  JOIN public.profiles sp ON sp.id = dc.submitted_by
+  LEFT JOIN public.profiles up ON up.id = dc.updated_by
+  ORDER BY dc.checkin_date DESC, dc.updated_at DESC;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_department_daily_checkins_for_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_department_daily_checkins_for_admin() FROM anon;
+GRANT EXECUTE ON FUNCTION public.get_department_daily_checkins_for_admin() TO authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 4. Triggers
 -- ----------------------------------------------------------------------------
@@ -2079,6 +2487,12 @@ CREATE TRIGGER trg_submissions_enforce_integrity
 DROP TRIGGER IF EXISTS trg_submissions_set_updated_at ON public.submissions;
 CREATE TRIGGER trg_submissions_set_updated_at
   BEFORE UPDATE ON public.submissions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_daily_checkins_set_updated_at ON public.daily_checkins;
+CREATE TRIGGER trg_daily_checkins_set_updated_at
+  BEFORE UPDATE ON public.daily_checkins
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
@@ -2618,6 +3032,27 @@ CREATE POLICY "Admins can view own department submissions"
         AND ap.is_active = true
         AND ap.role IN ('super_admin', 'admin', 'moderator')
         AND ap.department = submissions.department
+    )
+  );
+
+-- 5J. public.daily_checkins
+ALTER TABLE public.daily_checkins ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.daily_checkins FROM anon;
+REVOKE ALL ON TABLE public.daily_checkins FROM authenticated;
+GRANT SELECT ON TABLE public.daily_checkins TO authenticated;
+
+DROP POLICY IF EXISTS "View own, team, or department daily check-ins" ON public.daily_checkins;
+CREATE POLICY "View own, team, or department daily check-ins"
+  ON public.daily_checkins FOR SELECT TO authenticated
+  USING (
+    solo_student_id = (SELECT auth.uid())
+    OR (team_id IS NOT NULL AND public.is_accepted_team_member(team_id))
+    OR EXISTS (
+      SELECT 1 FROM public.admin_profiles ap
+      WHERE ap.id = (SELECT auth.uid())
+        AND ap.is_active = true
+        AND ap.role IN ('super_admin', 'admin', 'moderator')
+        AND ap.department = daily_checkins.department
     )
   );
 

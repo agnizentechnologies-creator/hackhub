@@ -1,13 +1,16 @@
 import * as React from "react";
+import { Link } from "react-router-dom";
 import {
   Bookmark,
   Calendar,
+  ClipboardCheck,
   Clock,
   ExternalLink,
   Globe,
   GraduationCap,
   MapPin,
   Trophy,
+  User,
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -101,7 +104,9 @@ export function HackathonDetailsDialog({
   onCancelRegistration,
   onClose,
 }: HackathonDetailsDialogProps) {
+  const [registrationMode, setRegistrationMode] = React.useState<"solo" | "team">("team");
   const [teamName, setTeamName] = React.useState("");
+  const [teamNameError, setTeamNameError] = React.useState<string | null>(null);
   const [selectedGuideId, setSelectedGuideId] = React.useState("");
   const [guideValidationError, setGuideValidationError] = React.useState<string | null>(
     null,
@@ -114,7 +119,9 @@ export function HackathonDetailsDialog({
   const currentHackathonId = hackathon?.id ?? null;
   if (currentHackathonId !== trackedHackathonId) {
     setTrackedHackathonId(currentHackathonId);
+    setRegistrationMode(hackathon?.teamParticipation === "Solo" ? "solo" : "team");
     setTeamName("");
+    setTeamNameError(null);
     setSelectedGuideId("");
     setGuideValidationError(null);
     setConfirmCancel(false);
@@ -133,6 +140,7 @@ export function HackathonDetailsDialog({
 
   const handleClose = () => {
     setTeamName("");
+    setTeamNameError(null);
     setSelectedGuideId("");
     setGuideValidationError(null);
     setConfirmCancel(false);
@@ -451,6 +459,27 @@ export function HackathonDetailsDialog({
                   )}
               </div>
 
+              {registration.registrationStatus !== "cancelled" && (
+                <div className="rounded-xl border border-accent/25 bg-accent-tint/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-primary">
+                      Daily PPT &amp; Project Follow-Up Active
+                    </p>
+                    <p className="text-[11px] text-secondary-text">
+                      Confirm your PPT submission and daily project status in My Tracking.
+                    </p>
+                  </div>
+                  <Link
+                    to="/tracking"
+                    onClick={handleClose}
+                    className={getButtonClassName({ variant: "primary", size: "sm" })}
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    Open My Tracking
+                  </Link>
+                </div>
+              )}
+
               {registration.registrationStatus !== "cancelled" &&
                 onUpdateProjectGuide && (
                   <div className="rounded-xl border border-border bg-background/60 p-4 space-y-2">
@@ -527,19 +556,89 @@ export function HackathonDetailsDialog({
             </div>
           ) : !isAdminPreview && onRegisterInternal ? (
             discovery.isRegistrationOpen ? (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
+                {hackathon.teamParticipation === "Solo" ? (
+                  <div className="rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-xs text-primary flex items-center gap-2">
+                    <User className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                    <span>
+                      <strong>Solo Participation</strong> — Individual entry only (1 member).
+                    </span>
+                  </div>
+                ) : (
+                  <fieldset className="space-y-2">
+                    <legend className="block text-xs font-medium text-primary">
+                      Participation Entry Type
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors",
+                          registrationMode === "team"
+                            ? "border-accent bg-accent-tint/60 font-semibold text-primary"
+                            : "border-border bg-surface text-secondary-text hover:border-primary/30",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="registrationMode"
+                          value="team"
+                          checked={registrationMode === "team"}
+                          onChange={() => {
+                            setRegistrationMode("team");
+                            setTeamNameError(null);
+                          }}
+                          className="h-3.5 w-3.5 accent-accent"
+                        />
+                        <span>Register with Team Name</span>
+                      </label>
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors",
+                          registrationMode === "solo"
+                            ? "border-accent bg-accent-tint/60 font-semibold text-primary"
+                            : "border-border bg-surface text-secondary-text hover:border-primary/30",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="registrationMode"
+                          value="solo"
+                          checked={registrationMode === "solo"}
+                          onChange={() => {
+                            setRegistrationMode("solo");
+                            setTeamName("");
+                            setTeamNameError(null);
+                          }}
+                          className="h-3.5 w-3.5 accent-accent"
+                        />
+                        <span>Solo / Join Team Later</span>
+                      </label>
+                    </div>
+                  </fieldset>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                  {hackathon.teamParticipation === "Team" && (
+                  {hackathon.teamParticipation === "Team" && registrationMode === "team" && (
                     <div className="min-w-0">
                       <Input
-                        label="Team name (optional)"
+                        label="Team Name *"
                         placeholder="e.g. BioPulse Innovators"
                         value={teamName}
-                        onChange={(e) => setTeamName(e.target.value)}
+                        error={teamNameError ?? undefined}
+                        onChange={(e) => {
+                          setTeamName(e.target.value);
+                          if (teamNameError) setTeamNameError(null);
+                        }}
                       />
                     </div>
                   )}
-                  <div className={hackathon.teamParticipation === "Team" ? "min-w-0" : "sm:col-span-2"}>
+                  <div
+                    className={
+                      hackathon.teamParticipation === "Team" && registrationMode === "team"
+                        ? "min-w-0"
+                        : "sm:col-span-2"
+                    }
+                  >
                     <Select
                       label={
                         projectGuides.length > 0
@@ -572,6 +671,14 @@ export function HackathonDetailsDialog({
                     className="w-full sm:w-auto shrink-0"
                     isLoading={isRegistrationPending}
                     onClick={async () => {
+                      if (
+                        hackathon.teamParticipation === "Team" &&
+                        registrationMode === "team" &&
+                        teamName.trim().length < 2
+                      ) {
+                        setTeamNameError("Enter a team name or choose Solo / Join Team Later.");
+                        return;
+                      }
                       if (projectGuides.length > 0 && !selectedGuideId) {
                         setGuideValidationError("Please select a project guide before registering.");
                         return;
@@ -579,7 +686,11 @@ export function HackathonDetailsDialog({
                       try {
                         await onRegisterInternal({
                           hackathonId: hackathon.id,
-                          teamName: teamName.trim() || undefined,
+                          teamName:
+                            hackathon.teamParticipation === "Team" &&
+                            registrationMode === "team"
+                              ? teamName.trim()
+                              : undefined,
                           projectGuideId: selectedGuideId || null,
                         });
                       } catch {
